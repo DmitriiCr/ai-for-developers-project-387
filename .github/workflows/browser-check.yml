@@ -81,3 +81,5 @@ jobs:
             e2e/test-results/
           if-no-files-found: error
           retention-days: 14
+          # Re-run того же SHA заменяет артефакт, а не падает на занятом имени.
+          overwrite: true

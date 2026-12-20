@@ -51,13 +51,16 @@ jobs:
       # Отчёты лежат в .audit/: каталог в .gitignore и в коммиты не попадает.
       # Render на бесплатном плане засыпает, поэтому сначала будим приложение.
       # Недоступность записывается как «нет данных», а не как отсутствие находок.
+      # continue-on-error: если шаг снят по тайм-ауту, сводка всё равно
+      # запишет «нет данных», и агент отметит это в журнале.
       - name: Collect Lighthouse report
         id: collect
         if: env.TRAINING != 'true'
+        continue-on-error: true
         timeout-minutes: 10
         run: | # jactionlint ignore=adhoc-packages
           mkdir -p .audit
-          if ! curl -fsS --retry 8 --retry-delay 15 --retry-all-errors --max-time 60 -o /dev/null "$APP_URL"; then
+          if ! curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 40 -o /dev/null "$APP_URL"; then
             echo "status=no_data" >> "$GITHUB_OUTPUT"
             echo "Приложение $APP_URL не ответило: данных аудита нет." > .audit/error.txt
             exit 0
@@ -93,7 +96,9 @@ jobs:
             cat .github/audit/training-summary.md >> .audit/summary.md
             echo "mode=training" >> "$GITHUB_OUTPUT"
           elif [ "$STATUS" != "ok" ]; then
-            { echo "## Нет данных"; echo; cat .audit/error.txt; } >> .audit/summary.md
+            { echo "## Нет данных"; echo
+              cat .audit/error.txt 2>/dev/null || echo "Сбор отчёта не завершился за отведённое время."
+            } >> .audit/summary.md
             echo "mode=no_data" >> "$GITHUB_OUTPUT"
           else
             jq -r '
@@ -135,10 +140,22 @@ jobs:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODE: ${{ steps.summary.outputs.mode }}
-          # Аудитор не правит файлы и не ходит в веб; ответить на вопрос некому.
+          # Аудитор не правит файлы и не ходит в веб, из оболочки ему доступны
+          # только команды gh для issue: составные команды OpenCode проверяет по
+          # частям. Последнее подходящее правило побеждает. Ответить некому.
           OPENCODE_CONFIG_CONTENT: >-
             {"permissions":[
             {"action":"edit","resource":"*","effect":"deny"},
+            {"action":"shell","resource":"*","effect":"deny"},
+            {"action":"shell","resource":"gh issue list *","effect":"allow"},
+            {"action":"shell","resource":"gh issue view *","effect":"allow"},
+            {"action":"shell","resource":"gh issue create *","effect":"allow"},
+            {"action":"shell","resource":"gh issue comment *","effect":"allow"},
+            {"action":"shell","resource":"gh label list *","effect":"allow"},
+            {"action":"read","resource":"*.env","effect":"deny"},
+            {"action":"read","resource":"*.env.*","effect":"deny"},
+            {"action":"skill","resource":"*","effect":"deny"},
+            {"action":"subagent","resource":"*","effect":"deny"},
             {"action":"webfetch","resource":"*","effect":"deny"},
             {"action":"websearch","resource":"*","effect":"deny"},
             {"action":"question","resource":"*","effect":"deny"}]}
@@ -156,7 +173,7 @@ jobs:
                Every finding issue carries a key line 'Ключ находки: lighthouse:<audit id>' in its body.
             2. A finding is a check from the summary section 'Проверки ниже 0.9' (or the training finding).
                It is new when no audit issue has its key. Create an issue only for new findings, at most two
-               per run, the most important first; list the others in the log comment.
+               per run, the most important first; list the others in the log comment as waiting for the next run.
                If a finding has an open issue, do not comment on it unless the numbers changed noticeably.
                If its issue is closed, the problem has come back: create a new issue that links the closed one.
             3. For each new finding create one issue with gh issue create --label audit --label needs-triage
@@ -172,6 +189,7 @@ jobs:
                have issues, and the run link $RUN_URL. Mode no_data means the application or Lighthouse failed:
                say there is no data and that it does not prove any problem fixed; create no finding issues.
                If nothing is new, say so explicitly.
+            Run each gh command on its own, without pipes or other commands; pass bodies with --body-file - and a heredoc.
             Do not change files, create branches, commits or pull requests.
           " < /dev/null 2>&1 | tee .audit/agent.log
           exit "${PIPESTATUS[0]}"

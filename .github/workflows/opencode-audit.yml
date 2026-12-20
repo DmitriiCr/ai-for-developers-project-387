@@ -111,7 +111,7 @@ jobs:
               "\n## Проверки ниже 0.9\n",
               ([.audits[] | select(.score != null and .score < 0.9
                   and (.scoreDisplayMode == "binary" or .scoreDisplayMode == "numeric" or .scoreDisplayMode == "metricSavings"))]
-                | sort_by(.score) | .[:15][]
+                | sort_by(.score)[]
                 | "- `lighthouse:\(.id)` \(.title): оценка \(.score)\(if .displayValue then ", \(.displayValue)" else "" end)")
             ' .audit/lighthouse.report.json >> .audit/summary.md
             echo "mode=live" >> "$GITHUB_OUTPUT"
@@ -142,10 +142,11 @@ jobs:
           MODE: ${{ steps.summary.outputs.mode }}
           # Аудитор не правит файлы и не ходит в веб, из оболочки ему доступны
           # только команды gh для issue: составные команды OpenCode проверяет по
-          # частям. Тело issue — только из stdin (--body-file -): чтение файлов
-          # раннера вроде /proc/self/environ через --body-file запрещено, как и
-          # любая подстановка ($VAR, $(...), обратные кавычки): секреты из
-          # окружения не попадут в текст issue.
+          # частям, а «непрозрачные» ($(...), <(...), heredoc) при наличии
+          # запретов для shell отклоняет целиком (CLI 2.5.1). Тело issue — только
+          # аргументом --body: --body-file с файлом вроде /proc/self/environ и
+          # любые $ и обратные кавычки запрещены, секреты окружения не попадут
+          # в текст issue.
           # Последнее подходящее правило побеждает. Ответить некому.
           OPENCODE_CONFIG_CONTENT: >-
             {"permissions":[
@@ -156,11 +157,7 @@ jobs:
             {"action":"shell","resource":"gh issue create *","effect":"allow"},
             {"action":"shell","resource":"gh issue comment *","effect":"allow"},
             {"action":"shell","resource":"gh label list *","effect":"allow"},
-            {"action":"shell","resource":"*--body-file /*","effect":"deny"},
-            {"action":"shell","resource":"*--body-file ~*","effect":"deny"},
-            {"action":"shell","resource":"*--body-file .*","effect":"deny"},
-            {"action":"shell","resource":"*--body-file $*","effect":"deny"},
-            {"action":"shell","resource":"*--body-file=*","effect":"deny"},
+            {"action":"shell","resource":"*--body-file*","effect":"deny"},
             {"action":"shell","resource":"* -F *","effect":"deny"},
             {"action":"shell","resource":"*/proc/*","effect":"deny"},
             {"action":"shell","resource":"*environ*","effect":"deny"},
@@ -203,8 +200,10 @@ jobs:
                have issues, and the run link $RUN_URL. Mode no_data means the application or Lighthouse failed:
                say there is no data and that it does not prove any problem fixed; create no finding issues.
                If nothing is new, say so explicitly.
-            Run each gh command on its own, without pipes or other commands; pass bodies with --body-file - and a
-            quoted heredoc (<<'EOF'). Commands must not contain the characters $ or backtick: write values literally.
+            Run each gh command on its own, without pipes, redirection, heredocs or other commands. Pass the text
+            with --body '...' in single quotes (multi-line is fine); --body-file is not allowed. Commands must not
+            contain the characters dollar sign, backtick or a straight single quote inside the text: write values
+            literally, use typographic quotes, and write the finding key without code formatting.
             Do not change files, create branches, commits or pull requests.
           " < /dev/null 2>&1 | tee .audit/agent.log
           exit "${PIPESTATUS[0]}"

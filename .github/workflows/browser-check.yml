@@ -1,0 +1,83 @@
+name: Browser check
+
+# Независимая браузерная проверка версии автора PR. Checkout на событии
+# pull_request по умолчанию берёт временный merge-коммит, поэтому здесь явно
+# берётся head.sha, а факт записывается из `git rev-parse HEAD`. Playwright
+# trace пишется и для успешного прогона; SHA, trace и итог лежат в артефакте
+# browser-check-<SHA>. Перед мержем человек сверяет SHA артефакта с head PR.
+# Секретов у задания нет, модель не вызывается.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: browser-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Record checked SHA
+        run: |
+          mkdir -p browser-check
+          actual=$(git rev-parse HEAD)
+          echo "$actual" > browser-check/sha.txt
+          echo "PR #$PR_NUMBER, head.sha $HEAD_SHA, git rev-parse HEAD $actual"
+          if [ "$actual" != "$HEAD_SHA" ]; then
+            echo "::error::Проверяется $actual, а head PR — $HEAD_SHA."
+            exit 1
+          fi
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --directory backend
+          pnpm --filter @call-booking/e2e exec playwright install --with-deps chromium
+
+      - name: Build frontend
+        run: pnpm --filter @call-booking/frontend run build
+
+      # Те же сценарии, что `mise run e2e`, но с trace для каждого теста.
+      - name: Browser scenarios
+        id: e2e
+        run: pnpm --filter @call-booking/e2e exec playwright test --trace on
+
+      - name: Summary
+        if: always()
+        env:
+          RESULT: ${{ steps.e2e.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "PR: #$PR_NUMBER"
+            echo "SHA: $(cat browser-check/sha.txt 2>/dev/null || echo unknown)"
+            echo "Result: $RESULT"
+            echo "Run: $RUN_URL"
+          } | tee browser-check/result.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload trace and SHA
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-check-${{ github.event.pull_request.head.sha }}
+          path: |
+            browser-check/
+            e2e/test-results/
+          if-no-files-found: error
+          retention-days: 14

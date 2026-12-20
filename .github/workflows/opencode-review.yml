@@ -71,7 +71,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           # Правки запрещены, оболочка только читает. Последнее подходящее
-          # правило побеждает, поэтому общий запрет стоит первым.
+          # правило побеждает, поэтому общий запрет стоит первым. Чтение .env
+          # по умолчанию «спросить»: в CI ответить некому, поэтому запрет, а
+          # --auto снимает остальные ожидания подтверждения.
           OPENCODE_CONFIG_CONTENT: >-
             {"permissions":[
             {"action":"edit","resource":"*","effect":"deny"},
@@ -88,11 +90,13 @@ jobs:
             {"action":"shell","resource":"git log *","effect":"allow"},
             {"action":"shell","resource":"git show *","effect":"allow"},
             {"action":"shell","resource":"git status *","effect":"allow"},
+            {"action":"read","resource":"*.env","effect":"deny"},
+            {"action":"read","resource":"*.env.*","effect":"deny"},
             {"action":"question","resource":"*","effect":"deny"}]}
         run: |
           set -euo pipefail
           criteria=$(cat "$RUNNER_TEMP/REVIEW.md")
-          timeout -k 10s 780s opencode run --standalone --archived --model opencode/deepseek-v4.1-flash --agent plan --format json "
+          timeout -k 10s 780s opencode run --standalone --auto --archived --print-logs --log-level info --model opencode/deepseek-v4.1-flash --agent plan --format json "
             You are an independent reviewer of PR #$PR_NUMBER in $GITHUB_REPOSITORY at head commit $HEAD_SHA.
             You did not write this code and you do not continue the implementation session.
             Read AGENTS.md. Read the PR with gh pr view $PR_NUMBER and the diff with gh pr diff $PR_NUMBER.
@@ -112,7 +116,7 @@ jobs:
             Return the review as Markdown in Russian: a short verdict, then findings, each with file, line,
             failure conditions and impact, then the risk of the change with the depth of checking it needs.
             If there are no confirmed defects, say so explicitly.
-          " < /dev/null > "$RUNNER_TEMP/opencode-review.jsonl"
+          " < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
           jq -sr 'map(select(.type == "text") | .part.text) | last // empty' \
             "$RUNNER_TEMP/opencode-review.jsonl" > "$RUNNER_TEMP/opencode-review.md"
           test -s "$RUNNER_TEMP/opencode-review.md"

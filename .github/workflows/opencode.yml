@@ -105,6 +105,9 @@ jobs:
       pull-requests: write
     outputs:
       reason: ${{ steps.run.outputs.reason }}
+      # failure без reason: шаг снят по своему timeout-minutes и не успел
+      # записать причину; skipped: упала подготовка до запуска агента.
+      run_outcome: ${{ steps.run.outcome }}
     steps:
       # Ветку и PR агент отправляет токеном из AGENT_GITHUB_TOKEN, поэтому на
       # его PR запускаются CI и авторевью.
@@ -231,6 +234,7 @@ jobs:
           BUDGET_RESULT: ${{ needs.budget.result }}
           AGENT_RESULT: ${{ needs.agent.result }}
           AGENT_REASON: ${{ needs.agent.outputs.reason }}
+          RUN_OUTCOME: ${{ needs.agent.outputs.run_outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: |
           if [ "$REJECTED" = "fork" ]; then
@@ -241,9 +245,11 @@ jobs:
             reason=limit_exhausted
           elif [ -n "$AGENT_REASON" ]; then
             reason=$AGENT_REASON
+          elif [ "$RUN_OUTCOME" = "failure" ]; then
+            reason=timeout
           elif [ "$AGENT_RESULT" = "cancelled" ]; then
-            # Свой тайм-аут агент ловит сам (код 124 → timeout), а отмену
-            # вручную и превышение тайм-аута задания отсюда не различить.
+            # Тайм-ауты агента и шага дают timeout выше; здесь отмена вручную
+            # или тайм-аут всего задания, их отсюда не различить.
             reason=cancelled
           else
             reason=infra

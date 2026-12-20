@@ -53,15 +53,18 @@ jobs:
             echo "CRITERIA_SOURCE=REVIEW.md из этого PR: в базовой ветке файла нет" >> "$GITHUB_ENV"
           fi
 
-      # Конфиг OpenCode из PR мог бы ослабить права ревьюера (правила агентов
-      # и файлы .opencode/ применяются после OPENCODE_CONFIG_CONTENT). Ревьюер
-      # работает с конфигом базовой ветки, а diff читает через gh pr diff.
-      - name: Use OpenCode config from the base branch
+      # Конфиг OpenCode и инструкции из PR могли бы ослабить ревьюера (правила
+      # агентов и .opencode/ применяются после OPENCODE_CONFIG_CONTENT, а
+      # AGENTS.md OpenCode читает сам). Ревьюер работает с конфигом и
+      # инструкциями базовой ветки, а их изменения видит в gh pr diff.
+      - name: Use OpenCode config and instructions from the base branch
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          rm -rf .opencode opencode.jsonc
+          rm -rf .opencode opencode.jsonc CLAUDE.md docs/agents
           git show "$BASE_SHA:opencode.json" > opencode.json
+          git show "$BASE_SHA:AGENTS.md" > AGENTS.md
+          git restore --source "$BASE_SHA" -- docs/agents
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -116,7 +119,7 @@ jobs:
           timeout -k 10s 1080s opencode run --standalone --auto --archived --print-logs --log-level info --model opencode/deepseek-v4.1-flash --agent plan --format json "
             You are an independent reviewer of PR #$PR_NUMBER in $GITHUB_REPOSITORY at head commit $HEAD_SHA.
             You did not write this code and you do not continue the implementation session.
-            Read AGENTS.md. Read the PR with gh pr view $PR_NUMBER and the diff with gh pr diff $PR_NUMBER.
+            Read AGENTS.md (taken from the base branch; changes to it are part of the diff). Read the PR with gh pr view $PR_NUMBER and the diff with gh pr diff $PR_NUMBER.
             Follow the links in the PR body: read the original request, the spec, the tickets and the
             human approval comment with gh issue view <N> --comments. If a link is missing or unreadable,
             or the change goes beyond the approved scope, report that gap.

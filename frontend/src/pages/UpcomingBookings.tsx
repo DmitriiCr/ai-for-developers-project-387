@@ -70,6 +70,12 @@ function UpcomingBookingsContent() {
             <dd>{booking.guestName}</dd>
             <dt>Email</dt>
             <dd>{booking.guestEmail}</dd>
+            {booking.topic !== undefined && booking.topic !== '' && (
+              <>
+                <dt>Тема</dt>
+                <dd style={{ whiteSpace: 'pre-wrap' }}>{booking.topic}</dd>
+              </>
+            )}
           </dl>
         </li>
       ))}

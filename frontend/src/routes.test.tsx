@@ -1123,6 +1123,54 @@ describe('Предстоящие встречи', () => {
     expect(requestsTo(fetchMock, '/api/event-types')).toHaveLength(1)
   })
 
+  it('показывает «Тема» со значением из ответа и сохраняет переносы строк и пробелы', async () => {
+    const topic = 'Первый вопрос\n  второй  вопрос'
+    const bookings: Booking[] = [
+      { ...BOOKINGS[0], topic },
+      { ...BOOKINGS[1], topic: 'Короткая тема' },
+    ]
+    stubApi(apiResponses({ eventTypes: [CONSULTATION, SHORT_CALL], bookings }))
+    renderAt('/owner/bookings')
+
+    await screen.findByRole('list', { name: 'Встречи' })
+    const [first, second] = meetings()
+    const firstTerm = within(first).getByText('Тема')
+    expect(firstTerm.tagName).toBe('DT')
+    const firstValue = firstTerm.nextElementSibling as HTMLElement
+    expect(firstValue.tagName).toBe('DD')
+    expect(firstValue.textContent).toBe(topic)
+    expect(firstValue.style.whiteSpace).toBe('pre-wrap')
+    const secondTerm = within(second).getByText('Тема')
+    const secondValue = secondTerm.nextElementSibling as HTMLElement
+    expect(secondValue.textContent).toBe('Короткая тема')
+    expect(secondValue.style.whiteSpace).toBe('pre-wrap')
+  })
+
+  it.each([
+    ['отсутствует', undefined],
+    ['пустой', ''],
+  ])('если topic в ответе %s, строки «Тема» и пустого значения нет', async (_case, topic) => {
+    const bookings = topic === undefined ? BOOKINGS : [{ ...BOOKINGS[0], topic }, BOOKINGS[1]]
+    stubApi(apiResponses({ eventTypes: [CONSULTATION, SHORT_CALL], bookings }))
+    renderAt('/owner/bookings')
+
+    await screen.findByRole('list', { name: 'Встречи' })
+    for (const meeting of meetings()) {
+      expect(within(meeting).queryByText('Тема')).toBeNull()
+      expect(within(meeting).queryByText('—')).toBeNull()
+      expect(
+        within(meeting)
+          .getAllByRole('term')
+          .map((term) => term.textContent),
+      ).toEqual(['День', 'Время', 'Имя', 'Email'])
+      expect(
+        within(meeting)
+          .getAllByRole('definition')
+          .every((value) => value.textContent !== ''),
+      ).toBe(true)
+    }
+  })
+
   it('без встреч говорит, что предстоящих встреч нет', async () => {
     renderAt('/owner/bookings')
 

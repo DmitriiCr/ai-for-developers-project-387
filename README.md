@@ -73,6 +73,16 @@ mise run dev:frontend  # интерфейс на http://localhost:5173
 - На чистом раннере воркфлоу ставит Node 24, CLI, скиллы [mattpocock/skills](https://github.com/mattpocock/skills) с закреплённым коммитом в `~/.agents/skills` (среди них `to-spec`, `to-tickets`, `implement-spec`) и инструменты проекта через mise. Трекер и метки агент берёт из [`docs/agents/`](docs/agents/), команды проекта — из [`AGENTS.md`](AGENTS.md).
 - Вопросы агенту запрещены через `OPENCODE_CONFIG_CONTENT`: на раннере ответить некому. В [`opencode.json`](opencode.json) правило `external_directory` запрещает файловым инструментам агента выходить за репозиторий, кроме `~/.agents/skills`. Оболочку агента это правило не ограничивает.
 
+### Что агент видит на раннере
+
+На чистом раннере перед запуском агента воркфлоу готовит рабочее окружение:
+
+- **Трекер и метки** — из [`docs/agents/`](docs/agents/): issue живут в этом репозитории и ведутся через `gh`, метки триажа — `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (см. [`issue-tracker.md`](docs/agents/issue-tracker.md) и [`triage-labels.md`](docs/agents/triage-labels.md)).
+- **Команды проекта** — из [`AGENTS.md`](AGENTS.md): установка инструментов через `mise install` и `mise run setup`, полный набор проверок `mise run check`, тесты, генерация и запуск для разработки.
+- **Скиллы** — из `~/.agents/skills`: `to-spec`, `to-tickets`, `implement-spec` и остальные из [mattpocock/skills](https://github.com/mattpocock/skills). Их ставит шаг `Install skills` командой `npx skills add` с закреплённым коммитом `6634aff3416b6cd9cc6ac825ab68349096ff35eb` (версия CLI `skills@1.11.0`), поэтому новый выпуск скиллов не меняет поведение агента без PR.
+
+Образец ответа агента по команде `/oc` — [#9](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/9): там видно, как агент читает issue и `docs/agents/`, проверяет окружение и отвечает в обсуждении. Прогон этого ответа и других запусков агента ищется на вкладке [Actions](https://github.com/DmitriiCr/ai-for-developers-project-387/actions) в воркфлоу [OpenCode](https://github.com/DmitriiCr/ai-for-developers-project-387/actions/workflows/opencode.yml).
+
 ### Права и токены
 
 Секреты лежат в **Settings → Secrets and variables → Actions**:

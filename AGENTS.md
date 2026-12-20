@@ -15,6 +15,8 @@
 - `.mcp.json` (Claude Code) и `opencode.json` (OpenCode) — MCP-сервер Render, вход через OAuth, ключей в файлах нет (см. README, «Деплой»). В `opencode.json` ещё правило `external_directory`: файловые инструменты OpenCode не выходят за репозиторий, кроме `~/.agents/skills`. Ключи и токены в репозиторий не коммитятся, локальные файлы агентов перечислены в `.gitignore`.
 - `.github/workflows/opencode.yml` — агент OpenCode в Actions по командам `/oc` и `/opencode` владельца репозитория (см. README, «Агент в GitHub»). В Actions вопросы задать некому: открытые вопросы агент пишет в ответ.
 - `.github/workflows/opencode-triage.yml` — автотриаж новых issue владельца по скиллу `triage`: комментарий и метки категории и состояния, без правок кода. Готовые тикеты (`ready-for-agent`, `ready-for-human`) пропускает, см. `docs/agents/triage-labels.md`.
+- `.github/workflows/opencode-review.yml` — независимое авторевью PR по критериям `REVIEW.md` из базовой ветки, только чтение. `.github/workflows/browser-check.yml` — браузерные сценарии на точном head SHA PR, trace и SHA в артефакте.
+- `REVIEW.md` — критерии ревью календаря и выбор глубины проверки по риску. `.github/pull_request_template.md` — разделы PR: связи, проверки, риск, откат.
 - `docs/product-rules.md` — правила продукта, единственный их источник; спецификация, `README.md` и doc-комментарии `spec/main.tsp` ссылаются на него.
 - `docs/adr/` — архитектурные решения, `GLOSSARY.md` — термины предметной области (см. [Agent skills](#agent-skills)).
 
@@ -55,6 +57,8 @@ CI пересобирает их (`mise run generate:check`) и падает, е
 Версия проекта — в `.release-please-manifest.json` и `version.txt`. Их, как и `CHANGELOG.md`, меняет только release-please; поля `version` в `package.json` и `pyproject.toml` релизом не считаются.
 
 Один коммит — одна тема.
+
+Описание PR заполняет все разделы `.github/pull_request_template.md`: ссылки на обращение, спецификацию, тикеты и согласование человеком (`Closes #N` для закрываемых тикетов), проверки с командами, ссылками на прогоны и проверенным SHA, риск и откат. Риск оценивается по последствиям ошибки, как в `REVIEW.md`.
 
 Коммит с работой по тикету ссылается на тикет: номер в заголовке (`feat(backend): модуль времени владельца (#18)`) или строка `Refs #18` / `Closes #18` в теле. Заголовок PR, который вливается через squash, тоже содержит номер тикета. Без ссылки остаются только коммиты Dependabot и release-please. Нет тикета на работу — сначала создайте его.
 

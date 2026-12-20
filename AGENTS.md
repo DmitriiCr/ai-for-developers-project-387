@@ -16,6 +16,7 @@
 - `.github/workflows/opencode.yml` — агент OpenCode в Actions по командам `/oc` и `/opencode` владельца репозитория (см. README, «Агент в GitHub»). В Actions вопросы задать некому: открытые вопросы агент пишет в ответ.
 - `.github/workflows/opencode-triage.yml` — автотриаж новых issue владельца по скиллу `triage`: комментарий и метки категории и состояния, без правок кода. Готовые тикеты (`ready-for-agent`, `ready-for-human`) пропускает, см. `docs/agents/triage-labels.md`.
 - `.github/workflows/opencode-review.yml` — независимое авторевью PR по критериям `REVIEW.md` из базовой ветки, только чтение. `.github/workflows/browser-check.yml` — браузерные сценарии на точном head SHA PR, trace и SHA в артефакте.
+- `.github/workflows/opencode-audit.yml` — ежедневный аудит Lighthouse по переменной `APP_URL` и ручной запуск; агент создаёт issue с меткой `audit` по новой находке и пишет вывод в «Журнал аудита Lighthouse». Отчёты только в артефактах и в игнорируемом `.audit/`, в коммиты не попадают.
 - `REVIEW.md` — критерии ревью календаря и выбор глубины проверки по риску. `.github/pull_request_template.md` — разделы PR: связи, проверки, риск, откат.
 - `docs/product-rules.md` — правила продукта, единственный их источник; спецификация, `README.md` и doc-комментарии `spec/main.tsp` ссылаются на него.
 - `docs/adr/` — архитектурные решения, `GLOSSARY.md` — термины предметной области (см. [Agent skills](#agent-skills)).
@@ -57,6 +58,8 @@ CI пересобирает их (`mise run generate:check`) и падает, е
 Версия проекта — в `.release-please-manifest.json` и `version.txt`. Их, как и `CHANGELOG.md`, меняет только release-please; поля `version` в `package.json` и `pyproject.toml` релизом не считаются.
 
 Один коммит — одна тема.
+
+PR вливается squash-мержем. commitlint на `main` проверяет и тело итогового коммита, поэтому при мерже задайте короткое тело явно (`gh pr merge --squash --body "Closes #N"`): тело по умолчанию склеивает сообщения всех коммитов PR, и строки длиннее 100 символов в футере роняют CI на `main` (так было с #21).
 
 Описание PR заполняет все разделы `.github/pull_request_template.md`: ссылки на обращение, спецификацию, тикеты и согласование человеком (`Closes #N` для закрываемых тикетов), проверки с командами, ссылками на прогоны и проверенным SHA, риск и откат. Риск оценивается по последствиям ошибки, как в `REVIEW.md`.
 

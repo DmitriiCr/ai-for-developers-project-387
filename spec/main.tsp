@@ -85,6 +85,10 @@ model BookingRequest {
   @maxLength(254)
   @pattern("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
   guestEmail: string;
+
+  /** Тема разговора: необязательный текст гостя до 500 символов после обрезки краёв. См. docs/product-rules.md, «Бронирование». */
+  @maxLength(500)
+  topic?: string;
 }
 
 /** Бронирование слота гостем. См. docs/product-rules.md, «Бронирование». */
@@ -107,6 +111,10 @@ model Booking {
 
   /** Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
   guestEmail: BookingRequest.guestEmail;
+
+  /** Тема разговора, уже обрезанная по краям; незаполненная тема в ответе отсутствует. См. docs/product-rules.md, «Бронирование». */
+  @maxLength(500)
+  topic?: string;
 }
 
 /** Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API». */
@@ -200,7 +208,7 @@ interface EventTypes {
 interface Bookings {
   /**
    * Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`; 409 `slot_taken` — слот пересекается с бронированием любого типа встречи. См. docs/product-rules.md, «Бронирование», «Показ слотов».
-   * @param booking Тип встречи, старт, имя и email гостя.
+   * @param booking Тип встречи, старт, имя, email и, необязательно, тема разговора гостя.
    */
   @post create(@body booking: BookingRequest):
     | Created<Booking>

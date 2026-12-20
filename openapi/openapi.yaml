@@ -47,7 +47,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/BookingRequest'
-        description: Тип встречи, старт, имя и email гостя.
+        description: Тип встречи, старт, имя, email и, необязательно, тема разговора гостя.
   /api/event-types:
     get:
       operationId: EventTypes_list
@@ -344,6 +344,10 @@ components:
           maxLength: 254
           pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
           description: Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».
+        topic:
+          type: string
+          maxLength: 500
+          description: Тема разговора, уже обрезанная по краям; незаполненная тема в ответе отсутствует. См. docs/product-rules.md, «Бронирование».
       description: Бронирование слота гостем. См. docs/product-rules.md, «Бронирование».
     BookingRequest:
       type: object
@@ -374,6 +378,10 @@ components:
           maxLength: 254
           pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
           description: Email гостя. См. docs/product-rules.md, «Бронирование».
+        topic:
+          type: string
+          maxLength: 500
+          description: 'Тема разговора: необязательный текст гостя до 500 символов после обрезки краёв. См. docs/product-rules.md, «Бронирование».'
       description: Запрос гостя на бронирование слота. См. docs/product-rules.md, «Бронирование».
     BookingWindowDay:
       type: object

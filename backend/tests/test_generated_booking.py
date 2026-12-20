@@ -73,3 +73,41 @@ def test_event_type_id_out_of_format_is_rejected(event_type_id: str) -> None:
 
 def test_start_without_offset_is_rejected() -> None:
     assert invalid_fields(start="2026-12-11T10:00:00") == ["start"]
+
+
+def test_topic_is_optional_with_500_char_limit_in_schema() -> None:
+    schema = BookingRequest.model_json_schema()
+    assert "topic" in schema["properties"]
+    assert "topic" not in schema.get("required", [])
+    assert schema["properties"]["topic"]["maxLength"] == 500
+
+    booking = BookingRequest.model_validate(VALID)
+
+    assert "topic" not in booking.model_dump(exclude_unset=True)
+
+
+@pytest.mark.parametrize(
+    ("raw_topic", "expected_topic"),
+    [
+        (" Тема\nвторая строка ", "Тема\nвторая строка"),
+        ("", ""),
+        (" \t\n ", ""),
+        ("т" * 500, "т" * 500),
+        (" \n\t" + "т" * 500 + "\n \t", "т" * 500),
+    ],
+    ids=["padded-lines", "empty", "whitespace", "exact-500", "500-with-long-edges"],
+)
+def test_topic_is_trimmed_before_length_check(raw_topic: str, expected_topic: str) -> None:
+    booking = BookingRequest.model_validate(VALID | {"topic": raw_topic})
+
+    assert booking.topic == expected_topic
+
+
+@pytest.mark.parametrize("topic", ["а" * 501, " \n\t" + "а" * 501 + "\n \t"])
+def test_topic_longer_than_500_after_trim_is_rejected(topic: str) -> None:
+    assert invalid_fields(topic=topic) == ["topic"]
+
+
+@pytest.mark.parametrize("topic", [None, 123, 12.5, True, ["тема"], {"text": "тема"}])
+def test_non_string_topic_is_rejected(topic: object) -> None:
+    assert invalid_fields(topic=topic) == ["topic"]

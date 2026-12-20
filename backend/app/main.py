@@ -189,6 +189,11 @@ def create_booking(booking_request: BookingRequest, storage: StorageDep, now: No
         guestName=booking_request.guestName,
         guestEmail=booking_request.guestEmail,
     )
+    # Незаполненная тема — MISSING или пустая строка после обрезки; тогда `topic` не задаётся,
+    # и его нет в JSON ответа (docs/product-rules.md, «Бронирование»).
+    topic = booking_request.topic
+    if isinstance(topic, str) and topic:
+        booking.topic = topic
     if not storage.create_booking(booking):
         raise ApiFailure(ErrorCode.slot_taken, "Слот пересекается с другим бронированием")
     return booking

@@ -5,9 +5,18 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, RootModel, StrictBool, StrictInt, StrictStr
+from pydantic import (
+    MISSING,
+    AwareDatetime,
+    BaseModel,
+    Field,
+    RootModel,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+)
 
-from app.wire_types import Moment
+from app.wire_types import Moment, Topic
 
 
 class Booking(BaseModel):
@@ -55,6 +64,13 @@ class Booking(BaseModel):
             pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
         ),
     ]
+    topic: Annotated[
+        StrictStr | MISSING,
+        Field(
+            description="Тема разговора, уже обрезанная по краям; незаполненная тема в ответе отсутствует. См. docs/product-rules.md, «Бронирование».",
+            max_length=500,
+        ),
+    ] = MISSING
 
 
 class BookingRequest(BaseModel):
@@ -90,6 +106,13 @@ class BookingRequest(BaseModel):
             pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
         ),
     ]
+    topic: Annotated[
+        Topic | MISSING,
+        Field(
+            description="Тема разговора: необязательный текст гостя до 500 символов после обрезки краёв. См. docs/product-rules.md, «Бронирование».",
+            max_length=500,
+        ),
+    ] = MISSING
 
 
 class BookingWindowDay(BaseModel):
@@ -202,5 +225,6 @@ class ApiError(BaseModel):
         StrictStr, Field(description="Текст для разработчика, интерфейс его не показывает.")
     ]
     fields: Annotated[
-        list[FieldError] | None, Field(description="Нарушения схемы, только у `validation_error`.")
-    ] = None
+        list[FieldError] | MISSING,
+        Field(description="Нарушения схемы, только у `validation_error`."),
+    ] = MISSING

@@ -176,6 +176,8 @@ export interface components {
             guestName: string;
             /** @description Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
             guestEmail: string;
+            /** @description Тема разговора, уже обрезанная по краям; незаполненная тема в ответе отсутствует. См. docs/product-rules.md, «Бронирование». */
+            topic?: string;
         };
         /** @description Запрос гостя на бронирование слота. См. docs/product-rules.md, «Бронирование». */
         BookingRequest: {
@@ -190,6 +192,8 @@ export interface components {
             guestName: string;
             /** @description Email гостя. См. docs/product-rules.md, «Бронирование». */
             guestEmail: string;
+            /** @description Тема разговора: необязательный текст гостя до 500 символов после обрезки краёв. См. docs/product-rules.md, «Бронирование». */
+            topic?: string;
         };
         /** @description День окна записи для одного типа встречи. См. docs/product-rules.md, «Окно записи». */
         BookingWindowDay: {
@@ -260,7 +264,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description Тип встречи, старт, имя и email гостя. */
+        /** @description Тип встречи, старт, имя, email и, необязательно, тема разговора гостя. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BookingRequest"];

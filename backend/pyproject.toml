@@ -61,6 +61,11 @@ testpaths = ["tests"]
 input-file-type = "openapi"
 output-model-type = "pydantic_v2.BaseModel"
 target-python-version = "3.14"
+# Pydantic 2.14: необязательное без значения по умолчанию поле получает MISSING,
+# поэтому явный null в `topic` не смешивается с отсутствием поля (docs/product-rules.md,
+# «Бронирование»).
+target-pydantic-version = "2.14"
+use-missing-sentinel = true
 use-annotated = true
 field-constraints = true
 disable-timestamp = true
@@ -74,4 +79,5 @@ output-datetime-class = "AwareDatetime"
 # тип Pydantic в объектах Python строку не принимает; их строгость — в app/wire_types.py.
 strict-types = ["str", "int", "float", "bool"]
 # Моменты, которые приходят в запросах: только строка RFC 3339 со смещением.
-type-overrides = { "BookingRequest.start" = "app.wire_types.Moment" }
+# Тема обрезается по краям до проверки maxLength (docs/product-rules.md, «Бронирование»).
+type-overrides = { "BookingRequest.start" = "app.wire_types.Moment", "BookingRequest.topic" = "app.wire_types.Topic" }

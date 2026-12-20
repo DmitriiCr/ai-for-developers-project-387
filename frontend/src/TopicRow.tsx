@@ -6,7 +6,7 @@ export function TopicRow({ topic }: { topic: string | undefined }) {
   return (
     <>
       <dt>Тема</dt>
-      <dd style={{ whiteSpace: 'pre-wrap' }}>{topic}</dd>
+      <dd className="topic-row">{topic}</dd>
     </>
   )
 }

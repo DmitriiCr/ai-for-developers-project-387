@@ -111,7 +111,7 @@ function expectTopicRow(container: HTMLElement, topic: string) {
   const value = term.nextElementSibling as HTMLElement
   expect(value.tagName).toBe('DD')
   expect(value.textContent).toBe(topic)
-  expect(value.style.whiteSpace).toBe('pre-wrap')
+  expect(value.className).toBe('topic-row')
 }
 
 function expectNoTopicRow(container: HTMLElement, labels: string[]) {

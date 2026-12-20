@@ -78,7 +78,11 @@ def error_response(
     status: int | None = None,
 ) -> JSONResponse:
     """Ответ `ApiError`; статус — по коду, если `status` не задан явно."""
-    body = ApiError(code=code, message=message, fields=fields)
+    # В сгенерированной модели отсутствие необязательного `fields` — MISSING, а не None.
+    if fields is None:
+        body = ApiError(code=code, message=message)
+    else:
+        body = ApiError(code=code, message=message, fields=fields)
     return JSONResponse(
         body.model_dump(mode="json", exclude_none=True),
         status_code=STATUS_BY_CODE[code] if status is None else status,

@@ -105,6 +105,30 @@ function requestsTo(fetchMock: ReturnType<typeof stubApi>, path: string) {
   return fetchMock.mock.calls.filter(([request]) => new URL(request.url).pathname === path)
 }
 
+function expectTopicRow(container: HTMLElement, topic: string) {
+  const term = within(container).getByText('Тема')
+  expect(term.tagName).toBe('DT')
+  const value = term.nextElementSibling as HTMLElement
+  expect(value.tagName).toBe('DD')
+  expect(value.textContent).toBe(topic)
+  expect(value.className).toBe('topic-row')
+}
+
+function expectNoTopicRow(container: HTMLElement, labels: string[]) {
+  expect(within(container).queryByText('Тема')).toBeNull()
+  expect(within(container).queryByText('—')).toBeNull()
+  expect(
+    within(container)
+      .getAllByRole('term')
+      .map((term) => term.textContent),
+  ).toEqual(labels)
+  expect(
+    within(container)
+      .getAllByRole('definition')
+      .every((value) => value.textContent !== ''),
+  ).toBe(true)
+}
+
 beforeEach(() => {
   stubApi(apiResponses())
 })
@@ -686,14 +710,17 @@ describe('Запись на слот', () => {
 
   async function chooseSlotAndFill(
     user: ReturnType<typeof userEvent.setup>,
-    { name, email }: { name: string; email: string },
+    { name, email, topic }: { name: string; email: string; topic?: string },
   ) {
     await user.click(await screen.findByRole('button', { name: '10:00' }))
     await user.type(screen.getByRole('textbox', { name: 'Имя' }), name)
     await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+    if (topic !== undefined) {
+      await user.type(screen.getByRole('textbox', { name: 'О чём хотите поговорить?' }), topic)
+    }
   }
 
-  it('выбор старта открывает форму имени и email с выбранным временем', async () => {
+  it('выбор старта открывает форму имени, email и необязательной темы с выбранным временем', async () => {
     bookingApi(() => Response.json(BOOKED, { status: 201 }))
     const user = userEvent.setup()
     renderAt('/book/consultation?date=2026-12-14')
@@ -707,6 +734,57 @@ describe('Запись на слот', () => {
     ).toBeDefined()
     expect(within(form).getByRole('textbox', { name: 'Имя' })).toBeDefined()
     expect(within(form).getByRole('textbox', { name: 'Email' })).toBeDefined()
+    const topic = within(form).getByRole('textbox', { name: 'О чём хотите поговорить?' })
+    expect(topic.tagName).toBe('TEXTAREA')
+    expect(topic.hasAttribute('required')).toBe(false)
+    expect(topic.hasAttribute('maxlength')).toBe(false)
+  })
+
+  it('отправляет тему с обрезанными краями, сохраняя переносы строк и внутренние пробелы', async () => {
+    const { bodies } = bookingApi((body) => Response.json({ ...BOOKED, ...body }, { status: 201 }))
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, {
+      name: 'Анна',
+      email: 'anna@example.com',
+      topic: '  Первый вопрос{Enter}  второй  вопрос  ',
+    })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    await screen.findByRole('region', { name: 'Вы записаны' })
+    expect(bodies).toEqual([
+      {
+        eventTypeId: 'consultation',
+        start: '2026-12-14T07:00:00Z',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+        topic: 'Первый вопрос\n  второй  вопрос',
+      },
+    ])
+  })
+
+  it.each([
+    ['пустое поле', undefined],
+    ['строка из пробелов и переносов', '  {Enter}  '],
+  ])('не отправляет ключ topic в теле, если %s', async (_case, topic) => {
+    const { bodies } = bookingApi(() => Response.json(BOOKED, { status: 201 }))
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com', topic })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    await screen.findByRole('region', { name: 'Вы записаны' })
+    expect(bodies).toEqual([
+      {
+        eventTypeId: 'consultation',
+        start: '2026-12-14T07:00:00Z',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+      },
+    ])
+    expect(bodies[0]).not.toHaveProperty('topic')
   })
 
   it('после записи показывает подтверждение с данными из ответа и ссылкой в каталог', async () => {
@@ -741,6 +819,39 @@ describe('Запись на слот', () => {
     )
     expect(screen.queryByRole('list', { name: 'Дни окна записи' })).toBeNull()
     expect(screen.queryByRole('form', { name: 'Запись на звонок' })).toBeNull()
+  })
+
+  it('показывает «Тема» из ответа сервера, даже если в форме был другой текст', async () => {
+    const serverTopic = 'Первый вопрос\n  второй  вопрос'
+    bookingApi(() => Response.json({ ...BOOKED, topic: serverTopic }, { status: 201 }))
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, {
+      name: 'Анна',
+      email: 'anna@example.com',
+      topic: '  Другой текст из формы  ',
+    })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const confirmation = await screen.findByRole('region', { name: 'Вы записаны' })
+    expectTopicRow(confirmation, serverTopic)
+  })
+
+  it.each([
+    ['отсутствует', undefined],
+    ['пустой', ''],
+  ])('если topic в ответе %s, строки «Тема» и пустого значения нет', async (_case, topic) => {
+    const booking = topic === undefined ? BOOKED : { ...BOOKED, topic }
+    bookingApi(() => Response.json(booking, { status: 201 }))
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const confirmation = await screen.findByRole('region', { name: 'Вы записаны' })
+    expectNoTopicRow(confirmation, ['Тип встречи', 'День', 'Время', 'Имя', 'Email'])
   })
 
   it.each(['outside_booking_window', 'start_in_past', 'start_off_grid', 'outside_working_hours'])(
@@ -847,6 +958,39 @@ describe('Запись на слот', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('при validation_error у поля topic показывает текст у поля, сохраняет ввод и не показывает alert', async () => {
+    bookingApi(() =>
+      Response.json(
+        {
+          code: 'validation_error',
+          message: 'Не проходит схему',
+          fields: [{ field: 'topic', message: 'Не проходит схему: max_length' }],
+        },
+        { status: 422 },
+      ),
+    )
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, {
+      name: 'Анна',
+      email: 'anna@example.com',
+      topic: 'Первая строка{Enter}Вторая строка',
+    })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const topic = await screen.findByRole('textbox', {
+      name: 'О чём хотите поговорить?',
+      description: 'Тема разговора — не длиннее 500 символов',
+    })
+    expect((topic as HTMLTextAreaElement).value).toBe('Первая строка\nВторая строка')
+    expect((screen.getByRole('textbox', { name: 'Имя' }) as HTMLInputElement).value).toBe('Анна')
+    expect((screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement).value).toBe(
+      'anna@example.com',
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it.each([
     [
       'неизвестный код',
@@ -863,7 +1007,11 @@ describe('Запись на слот', () => {
     const user = userEvent.setup()
     renderAt('/book/consultation?date=2026-12-14')
 
-    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+    await chooseSlotAndFill(user, {
+      name: 'Анна',
+      email: 'anna@example.com',
+      topic: 'Вопрос{Enter}вторая строка',
+    })
     await user.click(screen.getByRole('button', { name: 'Записаться' }))
 
     const form = screen.getByRole('form', { name: 'Запись на звонок' })
@@ -871,6 +1019,13 @@ describe('Запись на слот', () => {
       'Что-то пошло не так. Попробуйте ещё раз',
     )
     expect((screen.getByRole('textbox', { name: 'Имя' }) as HTMLInputElement).value).toBe('Анна')
+    expect((screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement).value).toBe(
+      'anna@example.com',
+    )
+    expect(
+      (screen.getByRole('textbox', { name: 'О чём хотите поговорить?' }) as HTMLTextAreaElement)
+        .value,
+    ).toBe('Вопрос\nвторая строка')
   })
 })
 
@@ -974,6 +1129,35 @@ describe('Предстоящие встречи', () => {
     expect(within(second).getByText('boris@example.com')).toBeDefined()
     expect(requestsTo(fetchMock, '/api/owner/bookings')).toHaveLength(1)
     expect(requestsTo(fetchMock, '/api/event-types')).toHaveLength(1)
+  })
+
+  it('показывает «Тема» со значением из ответа и сохраняет переносы строк и пробелы', async () => {
+    const topic = 'Первый вопрос\n  второй  вопрос'
+    const bookings: Booking[] = [
+      { ...BOOKINGS[0], topic },
+      { ...BOOKINGS[1], topic: 'Короткая тема' },
+    ]
+    stubApi(apiResponses({ eventTypes: [CONSULTATION, SHORT_CALL], bookings }))
+    renderAt('/owner/bookings')
+
+    await screen.findByRole('list', { name: 'Встречи' })
+    const [first, second] = meetings()
+    expectTopicRow(first, topic)
+    expectTopicRow(second, 'Короткая тема')
+  })
+
+  it.each([
+    ['отсутствует', undefined],
+    ['пустой', ''],
+  ])('если topic в ответе %s, строки «Тема» и пустого значения нет', async (_case, topic) => {
+    const bookings = topic === undefined ? BOOKINGS : [{ ...BOOKINGS[0], topic }, BOOKINGS[1]]
+    stubApi(apiResponses({ eventTypes: [CONSULTATION, SHORT_CALL], bookings }))
+    renderAt('/owner/bookings')
+
+    await screen.findByRole('list', { name: 'Встречи' })
+    for (const meeting of meetings()) {
+      expectNoTopicRow(meeting, ['День', 'Время', 'Имя', 'Email'])
+    }
   })
 
   it('без встреч говорит, что предстоящих встреч нет', async () => {

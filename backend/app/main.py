@@ -40,7 +40,7 @@ from app.generated.models import (
 from app.owner_profile import OWNER_PROFILE
 from app.owner_time import to_utc
 from app.storage import Storage
-from app.wire_types import Day
+from app.wire_types import Day, filled_topic
 
 api = APIRouter(prefix=API_PREFIX)
 
@@ -189,6 +189,8 @@ def create_booking(booking_request: BookingRequest, storage: StorageDep, now: No
         guestName=booking_request.guestName,
         guestEmail=booking_request.guestEmail,
     )
+    if (topic := filled_topic(booking_request.topic)) is not None:
+        booking.topic = topic
     if not storage.create_booking(booking):
         raise ApiFailure(ErrorCode.slot_taken, "Слот пересекается с другим бронированием")
     return booking

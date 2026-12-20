@@ -5,6 +5,7 @@ import type { components } from './api/schema'
 import { GENERIC_ERROR_TEXT } from './error-text'
 import { useOwnerProfile } from './owner-profile'
 import { formatDay, formatTime, ownerDayOf, timeZoneLabel } from './time-format'
+import { TopicRow } from './TopicRow'
 
 type Booking = components['schemas']['Booking']
 
@@ -41,6 +42,7 @@ export function BookingConfirmation({
         <dd>{booking.guestName}</dd>
         <dt>Email</dt>
         <dd>{booking.guestEmail}</dd>
+        <TopicRow topic={booking.topic} />
       </dl>
     </section>
   )

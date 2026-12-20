@@ -143,7 +143,9 @@ jobs:
           # Аудитор не правит файлы и не ходит в веб, из оболочки ему доступны
           # только команды gh для issue: составные команды OpenCode проверяет по
           # частям. Тело issue — только из stdin (--body-file -): чтение файлов
-          # раннера вроде /proc/self/environ через --body-file запрещено.
+          # раннера вроде /proc/self/environ через --body-file запрещено, как и
+          # любая подстановка ($VAR, $(...), обратные кавычки): секреты из
+          # окружения не попадут в текст issue.
           # Последнее подходящее правило побеждает. Ответить некому.
           OPENCODE_CONFIG_CONTENT: >-
             {"permissions":[
@@ -162,6 +164,8 @@ jobs:
             {"action":"shell","resource":"* -F *","effect":"deny"},
             {"action":"shell","resource":"*/proc/*","effect":"deny"},
             {"action":"shell","resource":"*environ*","effect":"deny"},
+            {"action":"shell","resource":"*$*","effect":"deny"},
+            {"action":"shell","resource":"*`*","effect":"deny"},
             {"action":"read","resource":"*.env","effect":"deny"},
             {"action":"read","resource":"*.env.*","effect":"deny"},
             {"action":"skill","resource":"*","effect":"deny"},
@@ -199,7 +203,8 @@ jobs:
                have issues, and the run link $RUN_URL. Mode no_data means the application or Lighthouse failed:
                say there is no data and that it does not prove any problem fixed; create no finding issues.
                If nothing is new, say so explicitly.
-            Run each gh command on its own, without pipes or other commands; pass bodies with --body-file - and a heredoc.
+            Run each gh command on its own, without pipes or other commands; pass bodies with --body-file - and a
+            quoted heredoc (<<'EOF'). Commands must not contain the characters $ or backtick: write values literally.
             Do not change files, create branches, commits or pull requests.
           " < /dev/null 2>&1 | tee .audit/agent.log
           exit "${PIPESTATUS[0]}"

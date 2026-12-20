@@ -134,6 +134,13 @@ mise run dev:frontend  # интерфейс на http://localhost:5173
 
 Флаг **training** при ручном запуске подменяет Lighthouse учебным отчётом из [`.github/audit/training-summary.md`](.github/audit/training-summary.md). Задача по нему получает метку `training` и пометку, что это не дефект приложения. Он нужен, если настоящий аудит чист.
 
+#### Результаты запуска
+
+- Первый ручной запуск из `main`: [прогон 50673709852](https://github.com/DmitriiCr/ai-for-developers-project-387/actions/runs/50673709852). Lighthouse: Performance, Accessibility и Best Practices — 100, SEO — 82. Агент создал [#25](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/25) (нет meta description) и [#26](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/26) (невалидный `robots.txt`) и записал вывод в [журнал #27](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/27).
+- Повторный запуск: [прогон 50674261694](https://github.com/DmitriiCr/ai-for-developers-project-387/actions/runs/50674261694). #25 и #26 агент узнал по ключу находки и не продублировал. Он создал issue только по двум находкам, отложенным из-за лимита: [#29](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/29) и [#30](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/30).
+- Результат хранится в четырёх местах: полный отчёт в артефакте `audit-report-<run_id>` на странице прогона (30 дней), сводка в summary прогона, вывод агента в журнале [#27](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/27) и в issue находок. Ключевые цифры скопированы в issue, поэтому они остаются доступны и после удаления артефакта.
+- Учебный режим `training` не понадобился: настоящий аудит нашёл проблемы. Issue находок — входящие обращения с `needs-triage`, решение о работе над ними за владельцем.
+
 ### Права и токены
 
 Секреты лежат в **Settings → Secrets and variables → Actions**:
@@ -149,6 +156,16 @@ mise run dev:frontend  # интерфейс на http://localhost:5173
 - `concurrency` по номеру issue или PR: у агента и автотриажа одновременно идёт один прогон, следующий ждёт; у авторевью и браузерной проверки новый push отменяет устаревший прогон.
 - Остановить прогон — Cancel workflow на странице прогона, отключить будущие — Disable workflow на странице воркфлоу. Уже отправленный запрос к модели провайдер может довести до конца; при необходимости ключ отзывается в opencode.ai/console.
 - Если агент по `/oc` не выполнил команду, в обсуждение приходит отчёт с причиной (см. «Предел запусков на PR»). Упавшие автотриаж и авторевью видны только в Actions.
+
+### Демонстрационный цикл
+
+- Обращение [#11](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/11): разбор агентом, ответы владельца, [согласование](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/11#issuecomment-7891405562), спецификация [#12](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/12), тикеты [#13](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/13)–[#15](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/15).
+- PR агента [#22](https://github.com/DmitriiCr/ai-for-developers-project-387/pull/22) по `implement-spec`: авторевью, браузерная проверка head SHA и правки после [общего комментария](https://github.com/DmitriiCr/ai-for-developers-project-387/pull/22#issuecomment-7893550307) и [комментария к строке diff](https://github.com/DmitriiCr/ai-for-developers-project-387/pull/22#discussion_r4994748892). Проблему с инлайновым `style` агент превратил в правило oxlint `react/forbid-dom-props`.
+- Предел запусков: четвёртая команда вскрыла ошибку в счётчике, её исправил [#28](https://github.com/DmitriiCr/ai-for-developers-project-387/pull/28). Следующая команда получила [отказ `limit_exhausted`](https://github.com/DmitriiCr/ai-for-developers-project-387/pull/22#issuecomment-7893861885) без вызова модели ([прогон](https://github.com/DmitriiCr/ai-for-developers-project-387/actions/runs/50675138470)).
+
+## Выводы о работе агента
+
+Личные выводы о том, что получилось, что потребовало уточнений и что изменено в настройках: [docs/agent-retrospective.md](docs/agent-retrospective.md).
 
 ## О продукте
 

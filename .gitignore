@@ -28,3 +28,6 @@ CLAUDE.local.md
 .aider.chat.history.md
 .aider.input.history
 .aider.tags.cache.v*/
+
+# Отчёты регулярного аудита (opencode-audit.yml): только артефакты Actions.
+.audit/

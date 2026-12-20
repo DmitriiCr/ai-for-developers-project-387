@@ -1,0 +1,5 @@
+# Абзацы не переносятся по ширине (MD013), README от Хекслета содержит HTML (MD033).
+# CHANGELOG будет вести release-please.
+[global]
+disable = ["MD013", "MD033", "MD041"]
+exclude = ["CHANGELOG.md", "node_modules", ".venv"]

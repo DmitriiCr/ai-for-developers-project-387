@@ -1,0 +1,10 @@
+# Профиль default. Числа ниже нужны --fix: без них jactionlint не выбирает
+# срок cooldown и таймаут сам.
+# hexlet-check.yml генерирует Хекслет и править его нельзя: jactionlint сам
+# узнаёт сгенерированный файл по шапке и не применяет к нему правила policy.
+rules:
+  unpinned-uses: error
+  dependabot-cooldown:
+    default-days: 7
+  missing-timeout:
+    default-minutes: 15

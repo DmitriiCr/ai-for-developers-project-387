@@ -1,0 +1,485 @@
+openapi: 3.0.0
+info:
+  title: Call Booking API
+  description: |-
+    Календарь звонков: владелец публикует типы встреч, гость записывается на слот.
+    Правила продукта — в docs/product-rules.md, doc-комментарии ссылаются на его разделы.
+  version: 0.0.0
+tags:
+  - name: owner
+  - name: guest
+paths:
+  /api/bookings:
+    post:
+      operationId: Bookings_create
+      description: 'Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`; 409 `slot_taken` — слот пересекается с бронированием любого типа встречи. См. docs/product-rules.md, «Бронирование», «Показ слотов».'
+      parameters: []
+      responses:
+        '201':
+          description: 'Ответ 201: ресурс создан, в теле — он сам.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '409':
+          description: 'Ошибка 409: запрос противоречит уже сохранённым данным. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+        description: Тип встречи, старт, имя и email гостя.
+  /api/event-types:
+    get:
+      operationId: EventTypes_list
+      description: Типы встреч владельца в порядке создания. См. docs/product-rules.md, «Каталог типов встреч».
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventType'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+  /api/event-types/{eventTypeId}:
+    get:
+      operationId: EventTypes_get
+      description: 'Тип встречи по идентификатору для Страницы типа встречи: 404 `not_found`, 422 `validation_error`. См. docs/product-rules.md, «Страница типа встречи».'
+      parameters:
+        - name: eventTypeId
+          in: path
+          required: true
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+        '404':
+          description: 'Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+  /api/event-types/{eventTypeId}/days:
+    get:
+      operationId: EventTypes_listDays
+      description: 'Дни окна записи по возрастанию для календаря Страницы типа встречи: 404 `not_found`, 422 `validation_error`. См. docs/product-rules.md, «Окно записи».'
+      parameters:
+        - name: eventTypeId
+          in: path
+          required: true
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingWindowDays'
+        '404':
+          description: 'Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+  /api/event-types/{eventTypeId}/slots:
+    get:
+      operationId: EventTypes_listSlots
+      description: 'Свободные старты дня по возрастанию: 404 `not_found`; 422 `validation_error`, `outside_booking_window`. См. docs/product-rules.md, «Показ слотов».'
+      parameters:
+        - name: eventTypeId
+          in: path
+          required: true
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        - name: date
+          in: query
+          required: true
+          description: Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс».
+          schema:
+            type: string
+            format: date
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+        '404':
+          description: 'Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+  /api/owner/bookings:
+    get:
+      operationId: OwnerBookings_list
+      description: Предстоящие встречи всех типов встреч по возрастанию старта. См. docs/product-rules.md, «Предстоящие встречи».
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - owner
+  /api/owner/event-types:
+    post:
+      operationId: OwnerEventTypes_create
+      description: 'Создать тип встречи: 409 `event_type_id_taken`, 422 `validation_error`. См. docs/product-rules.md, «Типы встреч владельца».'
+      parameters: []
+      responses:
+        '201':
+          description: 'Ответ 201: ресурс создан, в теле — он сам.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+        '409':
+          description: 'Ошибка 409: запрос противоречит уже сохранённым данным. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventType'
+        description: Новый тип встречи, его идентификатор задаёт владелец.
+  /api/profile:
+    get:
+      operationId: Profile_get
+      description: Профиль владельца, только чтение. См. docs/product-rules.md, «Владелец и роли».
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerProfile'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+components:
+  schemas:
+    ApiError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          allOf:
+            - $ref: '#/components/schemas/ErrorCode'
+          description: Код ошибки, по нему интерфейс выбирает текст.
+        message:
+          type: string
+          description: Текст для разработчика, интерфейс его не показывает.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Нарушения схемы, только у `validation_error`.
+      description: Тело любой ошибки API. См. docs/product-rules.md, «Ошибки API».
+    Booking:
+      type: object
+      required:
+        - id
+        - eventTypeId
+        - start
+        - end
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Идентификатор бронирования, его создаёт сервер. См. docs/product-rules.md, «Бронирование».
+        eventTypeId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+        start:
+          type: string
+          format: date-time
+          description: Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс».
+        end:
+          type: string
+          format: date-time
+          description: 'Момент конца в UTC: старт плюс длительность типа встречи. См. docs/product-rules.md, «Бронирование».'
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Имя гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».
+        guestEmail:
+          type: string
+          maxLength: 254
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          description: Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».
+      description: Бронирование слота гостем. См. docs/product-rules.md, «Бронирование».
+    BookingRequest:
+      type: object
+      required:
+        - eventTypeId
+        - start
+        - guestName
+        - guestEmail
+      properties:
+        eventTypeId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+        start:
+          type: string
+          format: date-time
+          description: Момент старта с любым смещением. См. docs/product-rules.md, «Время и часовой пояс».
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Имя гостя; не из одних пробелов. См. docs/product-rules.md, «Бронирование».
+        guestEmail:
+          type: string
+          maxLength: 254
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          description: Email гостя. См. docs/product-rules.md, «Бронирование».
+      description: Запрос гостя на бронирование слота. См. docs/product-rules.md, «Бронирование».
+    BookingWindowDay:
+      type: object
+      required:
+        - date
+        - hasFreeSlots
+      properties:
+        date:
+          type: string
+          format: date
+          description: Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс».
+        hasFreeSlots:
+          type: boolean
+          description: Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов».
+      description: День окна записи для одного типа встречи. См. docs/product-rules.md, «Окно записи».
+    BookingWindowDays:
+      type: array
+      items:
+        $ref: '#/components/schemas/BookingWindowDay'
+      minItems: 14
+      maxItems: 14
+      description: Все дни окна записи по возрастанию. См. docs/product-rules.md, «Окно записи».
+    ErrorCode:
+      type: string
+      enum:
+        - validation_error
+        - event_type_not_found
+        - outside_booking_window
+        - start_in_past
+        - start_off_grid
+        - outside_working_hours
+        - slot_taken
+        - event_type_id_taken
+        - not_found
+        - method_not_allowed
+        - internal_error
+      description: Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API».
+    EventType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Типы встреч владельца».
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Название, которое гость видит в Каталоге типов встреч; не из одних пробелов. См. docs/product-rules.md, «Типы встреч владельца».
+        description:
+          type: string
+          maxLength: 1000
+          description: Описание для гостя, может быть пустым. См. docs/product-rules.md, «Типы встреч владельца».
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 15
+          maximum: 240
+          multipleOf: 15
+          description: Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
+      description: Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Типы встреч владельца».
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Имя поля или параметра запроса.
+        message:
+          type: string
+          description: Текст для разработчика.
+      description: Нарушение схемы в одном поле запроса. См. docs/product-rules.md, «Ошибки API».
+    OwnerProfile:
+      type: object
+      required:
+        - name
+        - timeZone
+      properties:
+        name:
+          type: string
+          description: Имя владельца в именительном падеже, его показывает шапка гостя.
+        timeZone:
+          type: string
+          description: Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс».
+      description: 'Профиль владельца: имя и пояс. См. docs/product-rules.md, «Владелец и роли».'
+    Slot:
+      type: object
+      required:
+        - start
+      properties:
+        start:
+          type: string
+          format: date-time
+          description: Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс».
+      description: Свободный старт дня для одного типа встречи. См. docs/product-rules.md, «Показ слотов».
+servers:
+  - url: /
+    description: Тот же хост, что и фронтенд
+    variables: {}

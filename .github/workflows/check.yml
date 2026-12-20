@@ -1,0 +1,125 @@
+name: Check
+
+# Проверки dev-quality-gates. Тот же `mise run check`, что и в git-хуках,
+# плюс то, что требует истории git или сети: сгенерированный код, заголовки
+# коммитов, секреты в истории пуша, ломающие изменения API, уязвимости.
+# На каждый push в любую ветку (требование ревью): ветка без PR тоже
+# проверяется, а на PR видны те же проверки, потому что они привязаны к коммиту.
+# Теги release-please (`branches` их не включает) не проверяются повторно.
+on:
+  push:
+    branches:
+      - "**"
+  # Новая уязвимость появляется в базе без изменений в репозитории.
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FROM: ${{ github.event.before }}
+      TO: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --directory backend
+
+      # `mise run check` включает браузерные тесты (`mise run e2e`).
+      - name: Install Chromium
+        run: pnpm --filter @call-booking/e2e exec playwright install --with-deps chromium
+
+      - name: Run checks
+        run: mise run check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Generated code is up to date
+        run: mise run generate:check
+
+      - name: Range
+        id: range
+        # Обычный push, новая ветка и force-push: логика в scripts/commit-range.sh.
+        run: |
+          from=$(bash scripts/commit-range.sh "$FROM" "$TO")
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+
+      - name: Commit messages
+        run: pnpm exec commitlint --from "$RANGE_FROM" --to "$TO"
+        env:
+          RANGE_FROM: ${{ steps.range.outputs.from }}
+
+      - name: Secrets in pushed history
+        run: betterleaks git --log-opts="$RANGE_FROM..$TO" --no-banner .
+        env:
+          RANGE_FROM: ${{ steps.range.outputs.from }}
+
+      - name: Breaking API changes
+        run: |
+          if git cat-file -e "$RANGE_FROM:openapi/openapi.yaml" 2>/dev/null; then
+            git show "$RANGE_FROM:openapi/openapi.yaml" > /tmp/openapi-base.yaml
+            oasdiff breaking /tmp/openapi-base.yaml openapi/openapi.yaml --fail-on ERR
+          else
+            echo "Нет базовой версии контракта, сравнивать не с чем."
+          fi
+        env:
+          RANGE_FROM: ${{ steps.range.outputs.from }}
+
+      - name: Vulnerabilities
+        run: osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile backend/uv.lock
+
+  # Сборку и запуск образа `mise run check` не покрывает: локально Docker может
+  # быть недоступен (ADR 0001).
+  docker-smoke:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Docker image smoke test
+        run: mise run docker:smoke
+
+  vulnerabilities:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Vulnerabilities
+        run: osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile backend/uv.lock

@@ -1,0 +1,17 @@
+{
+  "name": "@call-booking/spec",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsp compile .",
+    "client": "openapi-typescript ../openapi/openapi.yaml -o ../frontend/src/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "@typespec/compiler": "1.18.0",
+    "@typespec/http": "1.18.0",
+    "@typespec/json-schema": "1.18.0",
+    "@typespec/openapi3": "1.18.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "6.0.3"
+  }
+}

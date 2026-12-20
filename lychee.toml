@@ -1,0 +1,12 @@
+# GITHUB_TOKEN берётся из окружения и снимает лимит запросов к github.com.
+max_concurrency = 8
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+cache = true
+max_cache_age = "1d"
+accept = ["200..=204", "429"]
+exclude_path = ["node_modules", ".venv", "CHANGELOG.md"]
+# Бесплатный сервис Render засыпает без запросов, и первый запрос может идти дольше
+# timeout. Доступность деплоя проверяется отдельно (см. README, «Деплой»), а не lychee.
+exclude = ["^https://call-booking-cdr5\\.onrender\\.com"]

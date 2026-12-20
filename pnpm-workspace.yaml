@@ -1,0 +1,7 @@
+packages:
+  - spec
+  - frontend
+  - e2e
+minimumReleaseAgeExclude:
+  - globster@1.0.0
+  - knip@6.50.0

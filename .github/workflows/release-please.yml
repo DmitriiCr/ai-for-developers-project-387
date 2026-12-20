@@ -1,0 +1,31 @@
+name: Release Please
+
+# На каждый push в main release-please читает заголовки коммитов с прошлого
+# релиза и открывает или обновляет Release PR с версией и CHANGELOG.md.
+# Мерж Release PR создаёт тег vX.Y.Z и GitHub Release.
+# PR, созданный GITHUB_TOKEN, не запускает другие workflow, поэтому Check
+# на Release PR не стартует: в нём меняются только CHANGELOG.md и версии.
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

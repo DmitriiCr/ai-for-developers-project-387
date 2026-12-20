@@ -1,0 +1,77 @@
+[project]
+name = "call-booking-backend"
+version = "0.1.0"
+description = "API календаря звонков"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.165.0",
+    "pydantic>=2.14.4",
+    "starlette>=1.10.0",
+    "tzdata>=2026.6",
+    "uvicorn>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "datamodel-code-generator>=0.107.0",
+    "deptry>=0.25.1",
+    "httpx2>=2.17.0",
+    "jsonschema>=4.26.0",
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
+    "ruff>=0.17.6",
+    "ty>=1.0.0",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["app/generated"]
+
+[tool.ruff.lint]
+# E/W/F база, I импорты, UP новый синтаксис, B баги, S безопасность (вместо Bandit),
+# SIM упрощения, RUF правила самого Ruff, DTZ наивные datetime и пояс процесса.
+select = ["E", "W", "F", "I", "UP", "B", "S", "SIM", "RUF", "DTZ"]
+# Тексты и комментарии проекта на русском: RUF001-003 принимают кириллицу
+# за похожие латинские буквы и срабатывают на каждой строке.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert в тестах pytest — норма.
+"tests/**" = ["S101"]
+
+[tool.ty.src]
+exclude = ["app/generated"]
+
+[tool.deptry]
+known_first_party = ["app"]
+
+[tool.deptry.per_rule_ignores]
+# uvicorn запускается командой, а не импортом.
+# tzdata не импортируется: это база поясов, которую zoneinfo читает сам,
+# когда в ОС её нет (Windows). Без неё ZoneInfo("Europe/Moscow") падает.
+DEP002 = ["uvicorn", "tzdata"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# Настройки генератора моделей для `mise run generate` и tests/test_generated_datetime.py,
+# задача передаёт только пути входа и выхода.
+[tool.datamodel-codegen]
+input-file-type = "openapi"
+output-model-type = "pydantic_v2.BaseModel"
+target-python-version = "3.14"
+use-annotated = true
+field-constraints = true
+disable-timestamp = true
+formatters = ["ruff-check", "ruff-format"]
+custom-file-header = "# Code generated from openapi/openapi.yaml by mise run generate. DO NOT EDIT."
+# Моменты только со смещением: docs/product-rules.md, «Время и часовой пояс», ADR 0002.
+# Это значение по умолчанию для pydantic_v2, явная настройка закрепляет поведение.
+output-datetime-class = "AwareDatetime"
+# Без приведения типов: "60" и 60.0 — не целое, 1 — не строка (docs/product-rules.md,
+# «Контракт API»). datetime и date здесь не перечислены: в теле JSON они строки, а строгий
+# тип Pydantic в объектах Python строку не принимает; их строгость — в app/wire_types.py.
+strict-types = ["str", "int", "float", "bool"]
+# Моменты, которые приходят в запросах: только строка RFC 3339 со смещением.
+type-overrides = { "BookingRequest.start" = "app.wire_types.Moment" }

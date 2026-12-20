@@ -1,0 +1,92 @@
+# Один набор инструментов для разработчика, git-хуков и CI.
+# Первый запуск: `mise install`, затем `mise run setup`. Все проверки: `mise run check`.
+min_version = "2026.12.0"
+
+[tools]
+node = "26"
+pnpm = "12.23.0"
+python = "3.14"
+uv = "0.12.9"
+
+# Git-хуки и их язык конфигурации.
+hk = "2.15.0"
+pkl = "0.33.1"
+
+# Проверки dev-quality-gates.
+betterleaks = "1.10.1"
+hadolint = "2.15.1"
+jactionlint = "2.7.0"
+# jactionlint проверяет им run-скрипты в workflow.
+shellcheck = "0.11.0"
+lychee = "0.24.2"
+osv-scanner = "2.7.1"
+rumdl = "0.3.10"
+typos = "1.53.0"
+vacuum = "0.43.0"
+"github:oasdiff/oasdiff" = "1.41.0"
+"github:agent-sh/agnix" = "0.62.0"
+
+[tasks.setup]
+description = "Поставить зависимости и git-хуки"
+run = [
+  "pnpm install --frozen-lockfile",
+  "uv sync --locked --directory backend",
+  # Браузер для `mise run e2e`. В CI он ставится с системными зависимостями (--with-deps).
+  "pnpm --filter @call-booking/e2e exec playwright install chromium",
+  "hk install",
+]
+
+[tasks.generate]
+description = "TypeSpec → openapi/openapi.yaml → клиент фронтенда и модели бэкенда"
+run = [
+  "pnpm --filter @call-booking/spec run build",
+  "pnpm --filter @call-booking/spec run client",
+  # Остальные настройки генератора — в [tool.datamodel-codegen] из backend/pyproject.toml.
+  "uv run --directory backend datamodel-codegen --input ../openapi/openapi.yaml --output app/generated/models.py",
+  # Генератор пишет файл в текстовом режиме, и под Windows строки получают CRLF.
+  # Приводим к LF, как во всём репозитории (.gitattributes), чтобы generate:check был чистым.
+  '''uv run --directory backend python -c "from pathlib import Path; p = Path('app/generated/models.py'); p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n'))"''',
+]
+
+[tasks."generate:check"]
+description = "Сгенерированные файлы совпадают с контрактом, новых незакоммиченных нет (для CI)"
+depends = ["generate"]
+run = "bash scripts/generate-check.sh"
+
+[tasks.check]
+description = "Все проверки, тот же набор, что запускает CI, включая браузерные тесты"
+# Браузерные тесты входят в общую команду проверок, но не в хук pre-push:
+# hk запускает только свои шаги, а e2e — задача mise.
+depends = ["e2e"]
+run = "hk check --all"
+
+[tasks.fix]
+description = "Применить безопасные автоисправления"
+run = "hk fix --all"
+
+[tasks.test]
+description = "Тесты бэкенда (pytest) и фронтенда (Vitest)"
+run = [
+  "uv run --directory backend pytest",
+  "pnpm --filter @call-booking/frontend run test",
+]
+
+[tasks.e2e]
+description = "Браузерные тесты: собрать фронтенд и запустить Playwright (нужен Chromium)"
+run = [
+  "pnpm --filter @call-booking/frontend run build",
+  # Сервер поднимает e2e/playwright.config.ts: uvicorn из backend/tests/e2e_server.py.
+  "pnpm --filter @call-booking/e2e run test",
+]
+
+[tasks."dev:backend"]
+description = "API для разработки: uvicorn с перезапуском на http://localhost:8000"
+run = "uv run --directory backend uvicorn app.main:app --reload --port 8000"
+
+[tasks."dev:frontend"]
+description = "Фронтенд для разработки: Vite на http://localhost:5173, /api проксируется на :8000"
+run = "pnpm --filter @call-booking/frontend run dev"
+
+[tasks."docker:smoke"]
+description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types, /api/profile (нужен Docker)"
+run = "bash scripts/docker-smoke.sh"

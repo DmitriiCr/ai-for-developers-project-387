@@ -1,0 +1,17 @@
+# В контекст сборки попадает только то, что нужно Dockerfile; остальное исключено.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!spec/package.json
+!frontend/
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/.python-version
+!backend/app/
+
+# Локальные зависимости, сборки и кэши из разрешённых папок.
+**/node_modules
+frontend/dist
+**/__pycache__
+**/*.pyc

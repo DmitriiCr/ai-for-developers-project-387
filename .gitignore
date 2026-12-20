@@ -1,0 +1,30 @@
+node_modules/
+dist/
+coverage/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.env
+.env.*
+!.env.example
+.idea/
+.lycheecache
+
+# Результаты Playwright: trace и отчёты браузерных тестов.
+test-results/
+playwright-report/
+blob-report/
+
+# Локальные файлы ИИ-агентов. Проектные конфигурации (.mcp.json, opencode.json,
+# AGENTS.md) коммитятся; ключи и токены в репозиторий не попадают: они в переменных
+# окружения или в хранилищах самих агентов вне проекта.
+# Claude Code: личные настройки, личные инструкции и рабочие копии агентов.
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+# Aider: история чата и кэш карты репозитория.
+.aider.chat.history.md
+.aider.input.history
+.aider.tags.cache.v*/

@@ -1,0 +1,153 @@
+// Git-хуки и `mise run check` в одном файле. Хуки ставит `hk install`
+// (задача `mise run setup`). CI запускает `hk check --all`, так что хук и CI
+// не расходятся, а обойти хук через --no-verify можно только до CI.
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+
+local frontendSources = List("frontend/**/*.ts", "frontend/**/*.tsx", "frontend/**/*.json", "frontend/**/*.jsonc", "frontend/**/*.css")
+
+// Быстрые проверки на staged-файлах при каждом коммите.
+local fast = new Mapping<String, Step> {
+  // Гигиена файлов.
+  ["trailing-whitespace"] = (Builtins.trailing_whitespace) {
+    exclude = List("**/*.md")
+  }
+  ["newlines"] = Builtins.newlines
+  ["mixed-line-ending"] = Builtins.mixed_line_ending
+  ["merge-conflict"] = Builtins.check_merge_conflict
+  ["large-files"] = Builtins.check_added_large_files
+  ["case-conflict"] = Builtins.check_case_conflict
+
+  // Секреты: ключи и токены не должны попасть в коммит.
+  ["betterleaks"] = Builtins.betterleaks
+
+  // Документация и CI.
+  // Шаг написан на POSIX sh, а на Windows hk по умолчанию берёт cmd.exe.
+  ["typos"] = (Builtins.typos) {
+    shell = "sh -o errexit -c"
+  }
+  ["rumdl"] = Builtins.rumdl
+  ["jactionlint"] = Builtins.jactionlint
+  ["hadolint"] = Builtins.hadolint
+  ["agnix"] {
+    glob = List("AGENTS.md", "CLAUDE.md")
+    check = "agnix --strict {{files}}"
+  }
+
+  // Фронтенд: TypeScript + React.
+  ["oxfmt"] {
+    dir = "frontend"
+    glob = List("**/*.ts", "**/*.tsx", "**/*.json", "**/*.jsonc", "**/*.css")
+    check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "pnpm exec oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["oxlint"] {
+    dir = "frontend"
+    glob = List("**/*.ts", "**/*.tsx")
+    // Oxlint по умолчанию выходит с кодом 0 на предупреждениях. Без
+    // --no-error-on-unmatched-pattern коммит, где из TS-файлов изменён только
+    // сгенерированный src/api/schema.d.ts (он в ignorePatterns), падает.
+    check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+  }
+
+  // Браузерные тесты: TypeScript + Playwright, те же форматтер и линтер.
+  ["oxfmt-e2e"] {
+    dir = "e2e"
+    glob = List("**/*.ts", "**/*.json")
+    check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "pnpm exec oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["oxlint-e2e"] {
+    dir = "e2e"
+    glob = List("**/*.ts")
+    check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+  }
+
+  // Бэкенд: Python + FastAPI.
+  ["ruff-format"] {
+    dir = "backend"
+    glob = List("**/*.py")
+    exclude = List("app/generated/**")
+    check = "uv run --frozen ruff format --check --force-exclude {{files}}"
+    fix = "uv run --frozen ruff format --force-exclude {{files}}"
+  }
+  ["ruff"] {
+    dir = "backend"
+    glob = List("**/*.py")
+    exclude = List("app/generated/**")
+    check = "uv run --frozen ruff check --force-exclude {{files}}"
+    fix = "uv run --frozen ruff check --fix --force-exclude {{files}}"
+  }
+}
+
+// Проверки всего проекта: перед пушем, в `mise run check` и в CI.
+local all = (fast) {
+  ["tsc"] {
+    glob = frontendSources
+    check = "pnpm --filter @call-booking/frontend run --silent typecheck"
+  }
+  ["tsc-e2e"] {
+    glob = List("e2e/**/*.ts", "e2e/**/*.json")
+    check = "pnpm --filter @call-booking/e2e run --silent typecheck"
+  }
+  ["vitest"] {
+    glob = frontendSources
+    check = "pnpm --filter @call-booking/frontend run --silent test"
+  }
+  ["knip"] {
+    glob = frontendSources
+    check = "pnpm --filter @call-booking/frontend run --silent knip"
+  }
+  ["ty"] {
+    dir = "backend"
+    glob = List("**/*.py", "pyproject.toml")
+    check = "uv run --frozen ty check"
+  }
+  ["deptry"] {
+    dir = "backend"
+    glob = List("**/*.py", "pyproject.toml")
+    check = "uv run --frozen deptry ."
+  }
+  ["pytest"] {
+    dir = "backend"
+    glob = List("**/*.py", "pyproject.toml")
+    check = "uv run --frozen pytest -q"
+  }
+  ["vacuum"] {
+    glob = List("openapi/openapi.yaml")
+    check = "vacuum lint --details --no-banner {{files}}"
+  }
+  // Сеть: только перед пушем и в CI.
+  ["lychee"] {
+    glob = List("**/*.md")
+    check = "lychee --config lychee.toml --no-progress {{files}}"
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    // stash выключен: иначе на время хука откатываются непроиндексированные
+    // правки рабочего дерева, в том числе чужие правки параллельной сессии.
+    stash = "none"
+    steps = fast
+  }
+  // Заголовок коммита читает release-please, поэтому он проверяется до записи.
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] {
+        check = "pnpm exec commitlint --edit {{commit_msg_file}}"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps = all
+  }
+  ["check"] {
+    steps = all
+  }
+  ["fix"] {
+    fix = true
+    steps = all
+  }
+}

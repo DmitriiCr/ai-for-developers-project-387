@@ -1,0 +1,124 @@
+# Исключения osv-scanner. У каждого есть причина и срок: после effectiveUntil
+# сканер снова падает на этой уязвимости, и исключение нужно пересмотреть.
+# Добавлять исключения только по решению человека (см. AGENTS.md).
+
+# tar 7.5.24 приходит только через @typespec/compiler 1.18.0 (devDependency
+# пакета spec/). Исправлено лишь в tar 8, а TypeSpec 1.18.0 и 1.19.0-dev
+# требуют tar ^7: принудительный tar 8 ломает `tsp compile`
+# (ERR_PACKAGE_PATH_NOT_EXPORTED для tar/extract). Компилятор вызывает tar
+# только в `tsp install`, который распаковывает скачанные пакеты; проект его
+# не запускает, зависимости ставит pnpm. В Docker-образ spec/ не попадает.
+# Решение принято 2026-12-02. Пересмотреть, когда @typespec/compiler перейдёт на tar 8.
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+effectiveUntil = 2027-03-01
+reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+# Короткий срок: исправление уже есть в @typespec/compiler 1.19.0 (tar ^8.0.3), см. https://github.com/DmitriiCr/ai-for-developers-project-386/issues/26.
+effectiveUntil = 2027-01-15
+reason = "tar 7 через @typespec/compiler 1.18, вызывается только в tsp install; фикс в TypeSpec 1.19.0 (https://github.com/DmitriiCr/ai-for-developers-project-386/issues/26)"
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325"
+# Короткий срок: исправление уже есть в @typespec/compiler 1.19.0 (tar ^8.0.3), см. https://github.com/DmitriiCr/ai-for-developers-project-386/issues/26.
+effectiveUntil = 2027-01-15
+reason = "tar 7 через @typespec/compiler 1.18, вызывается только в tsp install; фикс в TypeSpec 1.19.0 (https://github.com/DmitriiCr/ai-for-developers-project-386/issues/26)"
+
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r"
+# Короткий срок: исправление уже есть в @typespec/compiler 1.19.0 (tar ^8.0.3), см. https://github.com/DmitriiCr/ai-for-developers-project-386/issues/26.
+effectiveUntil = 2027-01-15
+reason = "tar 7 через @typespec/compiler 1.18, вызывается только в tsp install; фикс в TypeSpec 1.19.0 (https://github.com/DmitriiCr/ai-for-developers-project-386/issues/26)"

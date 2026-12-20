@@ -67,8 +67,7 @@ class Booking(BaseModel):
     topic: Annotated[
         StrictStr | MISSING,
         Field(
-            description="Тема разговора, уже обрезанная по краям; незаполненная тема в ответе отсутствует. См. docs/product-rules.md, «Бронирование».",
-            max_length=500,
+            description="Тема разговора. См. docs/product-rules.md, «Бронирование».", max_length=500
         ),
     ] = MISSING
 
@@ -109,7 +108,7 @@ class BookingRequest(BaseModel):
     topic: Annotated[
         Topic | MISSING,
         Field(
-            description="Тема разговора: необязательный текст гостя до 500 символов после обрезки краёв. См. docs/product-rules.md, «Бронирование».",
+            description="Необязательная тема разговора гостя. См. docs/product-rules.md, «Бронирование».",
             max_length=500,
         ),
     ] = MISSING

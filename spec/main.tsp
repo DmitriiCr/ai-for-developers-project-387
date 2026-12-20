@@ -86,7 +86,7 @@ model BookingRequest {
   @pattern("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
   guestEmail: string;
 
-  /** Тема разговора: необязательный текст гостя до 500 символов после обрезки краёв. См. docs/product-rules.md, «Бронирование». */
+  /** Необязательная тема разговора гостя. См. docs/product-rules.md, «Бронирование». */
   @maxLength(500)
   topic?: string;
 }
@@ -112,7 +112,7 @@ model Booking {
   /** Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
   guestEmail: BookingRequest.guestEmail;
 
-  /** Тема разговора, уже обрезанная по краям; незаполненная тема в ответе отсутствует. См. docs/product-rules.md, «Бронирование». */
+  /** Тема разговора. См. docs/product-rules.md, «Бронирование». */
   @maxLength(500)
   topic?: string;
 }

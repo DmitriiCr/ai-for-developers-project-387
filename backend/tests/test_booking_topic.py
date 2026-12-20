@@ -15,6 +15,7 @@ from tests.clock import FakeClock
 from tests.contract import ContractClient
 from tests.test_api_errors import assert_api_error
 from tests.test_bookings import booking
+from tests.test_upcoming_bookings import upcoming
 
 START = "2026-12-11T06:00:00Z"  # пятница 09:00 по Москве
 EVENT_TYPES: dict[str, int] = {
@@ -43,12 +44,6 @@ def post_booking(
     return client.post("/api/bookings", json=booking(event_type_id, start, **changes))
 
 
-def owner_bookings(client: ContractClient) -> list[dict[str, Any]]:
-    response = client.get("/api/owner/bookings")
-    assert response.status_code == 200
-    return response.json()
-
-
 @pytest.mark.parametrize("event_type_id", list(EVENT_TYPES))
 def test_topic_is_saved_and_visible_to_owner(client: ContractClient, event_type_id: str) -> None:
     raw_topic = " \n\tРазобрать проект\nи подготовить вопросы \n"
@@ -59,7 +54,7 @@ def test_topic_is_saved_and_visible_to_owner(client: ContractClient, event_type_
     assert response.status_code == 201
     body = response.json()
     assert body["topic"] == expected_topic
-    listings = owner_bookings(client)
+    listings = upcoming(client)
     assert len(listings) == 1
     assert listings[0] == body
     assert listings[0]["topic"] == expected_topic
@@ -74,7 +69,7 @@ def test_topic_longer_than_500_is_rejected(client: ContractClient, raw_topic: st
     response = post_booking(client, "consultation", START, topic=raw_topic)
 
     assert_api_error(response, 422, "validation_error", ["topic"])
-    assert owner_bookings(client) == []
+    assert upcoming(client) == []
 
 
 @pytest.mark.parametrize(
@@ -92,7 +87,7 @@ def test_topic_of_500_chars_after_trim_is_accepted(
 
     assert response.status_code == 201
     assert response.json()["topic"] == expected_topic
-    assert owner_bookings(client)[0]["topic"] == expected_topic
+    assert upcoming(client)[0]["topic"] == expected_topic
 
 
 def test_too_long_topic_on_taken_slot_is_validation_error_not_conflict(
@@ -104,7 +99,7 @@ def test_too_long_topic_on_taken_slot_is_validation_error_not_conflict(
     response = post_booking(client, "short-call", "2026-12-11T06:30:00Z", topic="а" * 501)
 
     assert_api_error(response, 422, "validation_error", ["topic"])
-    assert owner_bookings(client) == [first.json()]
+    assert upcoming(client) == [first.json()]
 
 
 @pytest.mark.parametrize(
@@ -124,7 +119,7 @@ def test_topic_schema_is_checked_before_booking_rules(
     response = post_booking(client, event_type_id, start, topic="а" * 501)
 
     assert_api_error(response, 422, "validation_error", ["topic"])
-    assert owner_bookings(client) == []
+    assert upcoming(client) == []
 
 
 def test_topic_schema_violation_is_reported_with_other_schema_violations(
@@ -133,7 +128,7 @@ def test_topic_schema_violation_is_reported_with_other_schema_violations(
     response = post_booking(client, "consultation", START, guestName="", topic="а" * 501)
 
     assert_api_error(response, 422, "validation_error", ["guestName", "topic"])
-    assert owner_bookings(client) == []
+    assert upcoming(client) == []
 
 
 @pytest.mark.parametrize(
@@ -145,7 +140,7 @@ def test_non_string_topic_is_validation_error(client: ContractClient, topic: obj
     response = client.post("/api/bookings", json=booking("consultation", START) | {"topic": topic})
 
     assert_api_error(response, 422, "validation_error", ["topic"])
-    assert owner_bookings(client) == []
+    assert upcoming(client) == []
 
 
 @pytest.mark.parametrize(
@@ -160,7 +155,7 @@ def test_unfilled_topic_is_absent_in_creation_and_owner_responses(
 
     assert response.status_code == 201
     assert "topic" not in response.json()
-    listings = owner_bookings(client)
+    listings = upcoming(client)
     assert len(listings) == 1
     assert "topic" not in listings[0]
 
@@ -178,7 +173,7 @@ def test_conflict_preserves_first_booking_and_its_topic(
     rejected = post_booking(client, "short-call", "2026-12-11T06:30:00Z", topic="Отклонённая тема")
 
     assert_api_error(rejected, 409, "slot_taken")
-    listings = owner_bookings(client)
+    listings = upcoming(client)
     assert listings == [first.json()]
     if first_topic is None:
         assert "topic" not in listings[0]
@@ -203,7 +198,7 @@ def test_upcoming_keeps_start_order_and_topic_presence(client: ContractClient) -
         assert response.status_code == 201
         created.append(response.json())
 
-    listings = owner_bookings(client)
+    listings = upcoming(client)
 
     assert [item["start"] for item in listings] == [
         "2026-12-11T07:00:00Z",
@@ -224,12 +219,12 @@ def test_upcoming_time_filter_preserves_topic_of_visible_booking(
     assert with_topic.status_code == 201
     assert without_topic.status_code == 201
 
-    assert owner_bookings(client) == [with_topic.json(), without_topic.json()]
+    assert upcoming(client) == [with_topic.json(), without_topic.json()]
 
     # 11:00 по Москве: консультация 10:00–11:00 закончилась, короткий звонок ещё идёт.
     clock.now = datetime.fromisoformat("2026-12-11T08:00:00+00:00")
 
-    listings = owner_bookings(client)
+    listings = upcoming(client)
     assert listings == [without_topic.json()]
     assert "topic" not in listings[0]
 

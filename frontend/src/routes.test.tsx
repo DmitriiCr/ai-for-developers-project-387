@@ -105,6 +105,30 @@ function requestsTo(fetchMock: ReturnType<typeof stubApi>, path: string) {
   return fetchMock.mock.calls.filter(([request]) => new URL(request.url).pathname === path)
 }
 
+function expectTopicRow(container: HTMLElement, topic: string) {
+  const term = within(container).getByText('Тема')
+  expect(term.tagName).toBe('DT')
+  const value = term.nextElementSibling as HTMLElement
+  expect(value.tagName).toBe('DD')
+  expect(value.textContent).toBe(topic)
+  expect(value.style.whiteSpace).toBe('pre-wrap')
+}
+
+function expectNoTopicRow(container: HTMLElement, labels: string[]) {
+  expect(within(container).queryByText('Тема')).toBeNull()
+  expect(within(container).queryByText('—')).toBeNull()
+  expect(
+    within(container)
+      .getAllByRole('term')
+      .map((term) => term.textContent),
+  ).toEqual(labels)
+  expect(
+    within(container)
+      .getAllByRole('definition')
+      .every((value) => value.textContent !== ''),
+  ).toBe(true)
+}
+
 beforeEach(() => {
   stubApi(apiResponses())
 })
@@ -811,12 +835,7 @@ describe('Запись на слот', () => {
     await user.click(screen.getByRole('button', { name: 'Записаться' }))
 
     const confirmation = await screen.findByRole('region', { name: 'Вы записаны' })
-    const term = within(confirmation).getByText('Тема')
-    expect(term.tagName).toBe('DT')
-    const value = term.nextElementSibling as HTMLElement
-    expect(value.tagName).toBe('DD')
-    expect(value.textContent).toBe(serverTopic)
-    expect(value.style.whiteSpace).toBe('pre-wrap')
+    expectTopicRow(confirmation, serverTopic)
   })
 
   it.each([
@@ -832,18 +851,7 @@ describe('Запись на слот', () => {
     await user.click(screen.getByRole('button', { name: 'Записаться' }))
 
     const confirmation = await screen.findByRole('region', { name: 'Вы записаны' })
-    expect(within(confirmation).queryByText('Тема')).toBeNull()
-    expect(within(confirmation).queryByText('—')).toBeNull()
-    expect(
-      within(confirmation)
-        .getAllByRole('term')
-        .map((term) => term.textContent),
-    ).toEqual(['Тип встречи', 'День', 'Время', 'Имя', 'Email'])
-    expect(
-      within(confirmation)
-        .getAllByRole('definition')
-        .every((value) => value.textContent !== ''),
-    ).toBe(true)
+    expectNoTopicRow(confirmation, ['Тип встречи', 'День', 'Время', 'Имя', 'Email'])
   })
 
   it.each(['outside_booking_window', 'start_in_past', 'start_off_grid', 'outside_working_hours'])(
@@ -1134,16 +1142,8 @@ describe('Предстоящие встречи', () => {
 
     await screen.findByRole('list', { name: 'Встречи' })
     const [first, second] = meetings()
-    const firstTerm = within(first).getByText('Тема')
-    expect(firstTerm.tagName).toBe('DT')
-    const firstValue = firstTerm.nextElementSibling as HTMLElement
-    expect(firstValue.tagName).toBe('DD')
-    expect(firstValue.textContent).toBe(topic)
-    expect(firstValue.style.whiteSpace).toBe('pre-wrap')
-    const secondTerm = within(second).getByText('Тема')
-    const secondValue = secondTerm.nextElementSibling as HTMLElement
-    expect(secondValue.textContent).toBe('Короткая тема')
-    expect(secondValue.style.whiteSpace).toBe('pre-wrap')
+    expectTopicRow(first, topic)
+    expectTopicRow(second, 'Короткая тема')
   })
 
   it.each([
@@ -1156,18 +1156,7 @@ describe('Предстоящие встречи', () => {
 
     await screen.findByRole('list', { name: 'Встречи' })
     for (const meeting of meetings()) {
-      expect(within(meeting).queryByText('Тема')).toBeNull()
-      expect(within(meeting).queryByText('—')).toBeNull()
-      expect(
-        within(meeting)
-          .getAllByRole('term')
-          .map((term) => term.textContent),
-      ).toEqual(['День', 'Время', 'Имя', 'Email'])
-      expect(
-        within(meeting)
-          .getAllByRole('definition')
-          .every((value) => value.textContent !== ''),
-      ).toBe(true)
+      expectNoTopicRow(meeting, ['День', 'Время', 'Имя', 'Email'])
     }
   })
 

@@ -40,6 +40,18 @@ def _trimmed_topic(value: object) -> object:
     return value.strip() if isinstance(value, str) else value
 
 
+def filled_topic(topic: object) -> str | None:
+    """Заполненная тема разговора или `None`, если темы нет.
+
+    В сгенерированной модели незаполненное необязательное поле — `MISSING`;
+    пустая строка после обрезки краёв тоже означает бронирование без темы
+    (docs/product-rules.md, «Бронирование»).
+    """
+    if isinstance(topic, str) and topic:
+        return topic
+    return None
+
+
 Moment = Annotated[AwareDatetime, BeforeValidator(_moment_text)]
 """Момент со смещением; генератор ставит его полям-моментам запросов (`type-overrides`)."""
 

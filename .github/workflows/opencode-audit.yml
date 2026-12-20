@@ -188,7 +188,7 @@ jobs:
                If a finding has an open issue, do not comment on it unless the numbers changed noticeably.
                If its issue is closed, the problem has come back: create a new issue that links the closed one.
             3. For each new finding create one issue with gh issue create --label audit --label needs-triage
-               --title 'Аудит: <short problem>' --body-file - , in Russian, with sections:
+               --title 'Аудит: <short problem>' --body '<text>', in Russian, with sections:
                Проблема (what Lighthouse measured, with the numbers), Предлагаемое действие,
                Связь с отчётом (checked address $APP_URL, commit $GITHUB_SHA, run $RUN_URL, artifact $ARTIFACT,
                stored for 30 days, so copy the key numbers into the issue), and the line 'Ключ находки: lighthouse:<id>'.

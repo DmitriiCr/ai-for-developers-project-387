@@ -45,6 +45,8 @@ function validationErrorText(field: string | undefined): string {
       return 'Введите имя'
     case 'guestEmail':
       return 'Введите email в формате name@example.com'
+    case 'topic':
+      return 'Тема разговора — не длиннее 500 символов'
     case 'id':
       return 'Только строчные латинские буквы, цифры и дефис'
     case 'title':

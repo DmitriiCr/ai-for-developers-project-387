@@ -1,4 +1,4 @@
-// Форма записи на выбранный старт: имя и email гостя.
+// Форма записи на выбранный старт: имя, email и необязательная тема разговора гостя.
 // docs/product-rules.md, «Страница типа встречи», «Бронирование», «Ошибки API».
 import { useId, useState, type FormEvent } from 'react'
 import { api } from './api/client'
@@ -11,10 +11,10 @@ type Booking = components['schemas']['Booking']
 type ApiError = components['schemas']['ApiError']
 type ErrorCode = components['schemas']['ErrorCode']
 
-type Guest = { guestName: string; guestEmail: string }
+type Guest = { guestName: string; guestEmail: string; topic: string }
 type Field = keyof Guest
 
-const FORM_FIELDS: readonly string[] = ['guestName', 'guestEmail']
+const FORM_FIELDS: readonly string[] = ['guestName', 'guestEmail', 'topic']
 
 // Коды правил старта: старт стал недоступен, пока страница была открыта.
 const START_UNAVAILABLE_CODES: readonly ErrorCode[] = [
@@ -52,7 +52,7 @@ export function BookingForm({
   onSlotTaken: () => void
 }) {
   const headingId = useId()
-  const [guest, setGuest] = useState<Guest>({ guestName: '', guestEmail: '' })
+  const [guest, setGuest] = useState<Guest>({ guestName: '', guestEmail: '', topic: '' })
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS)
   const [submitting, setSubmitting] = useState(false)
 
@@ -65,8 +65,16 @@ export function BookingForm({
     setSubmitting(true)
     setErrors(NO_ERRORS)
     try {
+      // Края темы обрезаем перед отправкой; пустую тему в тело не включаем.
+      const { topic, ...guestFields } = guest
+      const trimmedTopic = topic.trim()
       const { data, error } = await api.POST('/api/bookings', {
-        body: { eventTypeId, start, ...guest },
+        body: {
+          eventTypeId,
+          start,
+          ...guestFields,
+          ...(trimmedTopic === '' ? {} : { topic: trimmedTopic }),
+        },
       })
       if (data !== undefined) {
         onBooked(data)
@@ -111,6 +119,16 @@ export function BookingForm({
             autoComplete="email"
             value={guest.guestEmail}
             onChange={(e) => change('guestEmail', e.target.value)}
+          />
+        )}
+      </FormField>
+      <FormField label="О чём хотите поговорить?" error={errors.fields.topic}>
+        {(props) => (
+          <textarea
+            {...props}
+            rows={4}
+            value={guest.topic}
+            onChange={(e) => change('topic', e.target.value)}
           />
         )}
       </FormField>

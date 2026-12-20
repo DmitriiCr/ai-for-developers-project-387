@@ -46,6 +46,49 @@ mise run dev:frontend  # интерфейс на http://localhost:5173
 
 Все проверки, включая браузерные тесты: `mise run check`. Остальные команды описаны в [`AGENTS.md`](AGENTS.md).
 
+## Агент в GitHub
+
+Рутинные стадии разработки выполняет агент [OpenCode](https://opencode.ai/) в GitHub Actions. Решения остаются за человеком: какую задачу брать, утверждение плана, оценка риска и мерж.
+
+| Воркфлоу | Событие | Что делает агент | Где результат |
+| --- | --- | --- | --- |
+| [`opencode.yml`](.github/workflows/opencode.yml) | Новый комментарий в issue или pull request (`issue_comment`) или к строке diff (`pull_request_review_comment`), только `types: [created]` | Выполняет задачу из комментария: отвечает, запускает скилл, правит ветку PR или открывает новый PR | Ответ комментарием в том же issue или PR (к строке diff — в её обсуждении), прогон воркфлоу OpenCode на вкладке [Actions](https://github.com/DmitriiCr/ai-for-developers-project-387/actions), ветка и PR агента |
+
+### Как вызвать
+
+Команды вызова — `/oc` и `/opencode` в начале комментария или после пробела, дальше текст задачи:
+
+```text
+/oc explain this issue
+/oc запусти скилл to-spec по обсуждению этого issue
+/opencode запусти скилл implement-spec по спецификации #N
+```
+
+Агента запускает только владелец репозитория (`comment.user.login == github.repository_owner`). Комментарии других людей и ботов задание пропускает по условию `if`, до шагов с секретами, и модель не вызывается. Редактирование комментария прогон не запускает (`types: [created]`). Команду в PR из форка задание отклоняет до checkout, так что код чужой ветки не получает ни ключа модели, ни токена агента.
+
+### Модель и окружение
+
+- Агент — OpenCode CLI `@opencode/cli@2.5.1`, вызов `opencode run --standalone --auto --archived`. Версия закреплена, чтобы новый выпуск не менял поведение агента без PR.
+- Модель — `opencode/deepseek-v4.1-flash`, ключ в секрете `OPENCODE_API_KEY`.
+- На чистом раннере воркфлоу ставит Node 24, CLI, скиллы [mattpocock/skills](https://github.com/mattpocock/skills) с закреплённым коммитом в `~/.agents/skills` (среди них `to-spec`, `to-tickets`, `implement-spec`) и инструменты проекта через mise. Трекер и метки агент берёт из [`docs/agents/`](docs/agents/), команды проекта — из [`AGENTS.md`](AGENTS.md).
+- Вопросы агенту запрещены через `OPENCODE_CONFIG_CONTENT`: на раннере ответить некому. В [`opencode.json`](opencode.json) правило `external_directory` запрещает файловым инструментам агента выходить за репозиторий, кроме `~/.agents/skills`. Оболочку агента это правило не ограничивает.
+
+### Права и токены
+
+Секреты лежат в **Settings → Secrets and variables → Actions**:
+
+- `OPENCODE_API_KEY` — ключ модели из [opencode.ai/console](https://opencode.ai/console), пространство Hexlet Students ([справка Хекслета](https://help.hexlet.io/ai/opencode)).
+- `AGENT_GITHUB_TOKEN` — fine-grained personal access token только на этот репозиторий, права Contents и Pull requests на чтение и запись, больше ничего.
+
+Задание получает `contents: read`, `issues: write`, `pull-requests: write`. Комментарии и issue агент публикует через `GITHUB_TOKEN`: события от него новых запусков не создают, поэтому ответ агента не вызывает его снова. Ветку и PR он отправляет через `AGENT_GITHUB_TOKEN`, чтобы на его PR запускались CI и ревью. Коммиты подписаны `opencode-agent`, push и PR идут от имени владельца токена. Прав на Actions и Workflows у токена нет: агент не удалит историю запусков и не перепишет воркфлоу.
+
+### Ограничения и остановка
+
+- Тайм-аут задания 25 минут, самого агента 15 минут.
+- `concurrency` по номеру issue или PR: одновременно идёт один прогон, следующая команда ждёт.
+- Остановить прогон — Cancel workflow на странице прогона, отключить будущие — Disable workflow на странице воркфлоу. Уже отправленный запрос к модели провайдер может довести до конца; при необходимости ключ отзывается в opencode.ai/console.
+- Если агент упал, в обсуждение приходит комментарий со ссылкой на прогон.
+
 ## О продукте
 
 Упрощённый сервис бронирования времени по мотивам [Cal.com](https://cal.com/).

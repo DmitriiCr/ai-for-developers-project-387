@@ -12,8 +12,9 @@
 - `Dockerfile` и `.dockerignore` — один образ, FastAPI отдаёт API и собранный фронтенд (папка из `FRONTEND_DIST`, см. ADR 0001).
 - `mise.toml` — версии всех инструментов и задачи. `hk.pkl` — git-хуки и набор проверок.
 - `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md` — релизы через release-please (см. «Коммиты»).
-- `.mcp.json` (Claude Code) и `opencode.json` (OpenCode) — MCP-сервер Render, вход через OAuth, ключей в файлах нет (см. README, «Деплой»). В `opencode.json` ещё правило `external_directory`: файловые инструменты OpenCode не выходят за репозиторий, кроме `~/.agents/skills`.
-- `.github/workflows/opencode.yml` — агент OpenCode в Actions по командам `/oc` и `/opencode` владельца репозитория (см. README, «Агент в GitHub»). В Actions вопросы задать некому: открытые вопросы агент пишет в ответ. Ключи и токены в репозиторий не коммитятся, локальные файлы агентов перечислены в `.gitignore`.
+- `.mcp.json` (Claude Code) и `opencode.json` (OpenCode) — MCP-сервер Render, вход через OAuth, ключей в файлах нет (см. README, «Деплой»). В `opencode.json` ещё правило `external_directory`: файловые инструменты OpenCode не выходят за репозиторий, кроме `~/.agents/skills`. Ключи и токены в репозиторий не коммитятся, локальные файлы агентов перечислены в `.gitignore`.
+- `.github/workflows/opencode.yml` — агент OpenCode в Actions по командам `/oc` и `/opencode` владельца репозитория (см. README, «Агент в GitHub»). В Actions вопросы задать некому: открытые вопросы агент пишет в ответ.
+- `.github/workflows/opencode-triage.yml` — автотриаж новых issue владельца по скиллу `triage`: комментарий и метки категории и состояния, без правок кода. Готовые тикеты (`ready-for-agent`, `ready-for-human`) пропускает, см. `docs/agents/triage-labels.md`.
 - `docs/product-rules.md` — правила продукта, единственный их источник; спецификация, `README.md` и doc-комментарии `spec/main.tsp` ссылаются на него.
 - `docs/adr/` — архитектурные решения, `GLOSSARY.md` — термины предметной области (см. [Agent skills](#agent-skills)).
 

@@ -74,7 +74,9 @@ jobs:
         id: count
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_TITLE: OpenCode PR #${{ github.event.issue.number || github.event.pull_request.number }}
+          # В кавычках: без них YAML считает « #…» комментарием, и счётчик
+          # искал прогоны с именем «OpenCode PR» (0 из 3 на четвёртом запуске).
+          RUN_TITLE: "OpenCode PR #${{ github.event.issue.number || github.event.pull_request.number }}"
         run: |
           if [ "$IS_PR" != "true" ]; then
             echo "Issue, а не PR: предел запусков не применяется."
@@ -85,7 +87,13 @@ jobs:
             --jq '.workflow_runs[] | select(.conclusion != "skipped") | [.display_title, .run_attempt] | @tsv' \
             > "$RUNNER_TEMP/runs.tsv"
           used=$(awk -F '\t' -v title="$RUN_TITLE" '$1 == title { s += $2 } END { print s + 0 }' "$RUNNER_TEMP/runs.tsv")
-          echo "Запусков агента в PR #$NUMBER с текущим: $used из $BUDGET_LIMIT"
+          echo "Запусков агента в PR #$NUMBER с текущим: $used из $BUDGET_LIMIT (имя прогона: $RUN_TITLE)"
+          # Текущий прогон всегда в истории: 0 значит, что подсчёт сломан.
+          # Тогда модель не вызывается, а отчёт пишет infra.
+          if [ "$used" -lt 1 ]; then
+            echo "::error::Не найден даже текущий прогон «$RUN_TITLE»: подсчёт бюджета сломан."
+            exit 1
+          fi
           echo "used=$used" >> "$GITHUB_OUTPUT"
           if [ "$used" -le "$BUDGET_LIMIT" ]; then
             echo "allowed=true" >> "$GITHUB_OUTPUT"

@@ -53,6 +53,16 @@ jobs:
             echo "CRITERIA_SOURCE=REVIEW.md из этого PR: в базовой ветке файла нет" >> "$GITHUB_ENV"
           fi
 
+      # Конфиг OpenCode из PR мог бы ослабить права ревьюера (правила агентов
+      # и файлы .opencode/ применяются после OPENCODE_CONFIG_CONTENT). Ревьюер
+      # работает с конфигом базовой ветки, а diff читает через gh pr diff.
+      - name: Use OpenCode config from the base branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          rm -rf .opencode opencode.jsonc
+          git show "$BASE_SHA:opencode.json" > opencode.json
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.x

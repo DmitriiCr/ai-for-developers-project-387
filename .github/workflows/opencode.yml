@@ -49,10 +49,12 @@ jobs:
     outputs:
       allowed: ${{ steps.count.outputs.allowed }}
       used: ${{ steps.count.outputs.used }}
+      rejected: ${{ steps.fork.outputs.rejected }}
     steps:
       # Команда владельца в PR из форка дала бы коду чужой ветки ключ модели и
       # токен агента. Такие PR агент не берёт.
       - name: Reject fork pull requests
+        id: fork
         if: env.IS_PR == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,6 +62,7 @@ jobs:
           fork=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json isCrossRepository --jq .isCrossRepository)
           if [ "$fork" != "false" ]; then
             echo "::error::PR #$NUMBER из форка: агент не запускается."
+            echo "rejected=fork" >> "$GITHUB_OUTPUT"
             exit 1
           fi
 
@@ -223,20 +226,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ALLOWED: ${{ needs.budget.outputs.allowed }}
+          REJECTED: ${{ needs.budget.outputs.rejected }}
           USED: ${{ needs.budget.outputs.used }}
           BUDGET_RESULT: ${{ needs.budget.result }}
           AGENT_RESULT: ${{ needs.agent.result }}
           AGENT_REASON: ${{ needs.agent.outputs.reason }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: |
-          if [ "$BUDGET_RESULT" != "success" ]; then
+          if [ "$REJECTED" = "fork" ]; then
+            reason=fork_rejected
+          elif [ "$BUDGET_RESULT" != "success" ]; then
             reason=infra
           elif [ "$ALLOWED" != "true" ]; then
             reason=limit_exhausted
           elif [ -n "$AGENT_REASON" ]; then
             reason=$AGENT_REASON
           elif [ "$AGENT_RESULT" = "cancelled" ]; then
-            reason=timeout
+            # Свой тайм-аут агент ловит сам (код 124 → timeout), а отмену
+            # вручную и превышение тайм-аута задания отсюда не различить.
+            reason=cancelled
           else
             reason=infra
           fi
@@ -248,6 +256,8 @@ jobs:
           case "$reason" in
             limit_exhausted) why="в этом PR исчерпан предел запусков агента ($USED из $BUDGET_LIMIT), модель не вызывалась" ;;
             timeout) why="агент не уложился в тайм-аут" ;;
+            cancelled) why="прогон отменён вручную или превысил тайм-аут задания, причину проверьте по логам" ;;
+            fork_rejected) why="PR из форка, агент в нём не запускается" ;;
             infra) why="сбой подготовки: установка инструментов, секрет или ключ модели" ;;
             *) why="агент завершился с ошибкой" ;;
           esac

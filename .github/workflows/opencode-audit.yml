@@ -142,7 +142,9 @@ jobs:
           MODE: ${{ steps.summary.outputs.mode }}
           # Аудитор не правит файлы и не ходит в веб, из оболочки ему доступны
           # только команды gh для issue: составные команды OpenCode проверяет по
-          # частям. Последнее подходящее правило побеждает. Ответить некому.
+          # частям. Тело issue — только из stdin (--body-file -): чтение файлов
+          # раннера вроде /proc/self/environ через --body-file запрещено.
+          # Последнее подходящее правило побеждает. Ответить некому.
           OPENCODE_CONFIG_CONTENT: >-
             {"permissions":[
             {"action":"edit","resource":"*","effect":"deny"},
@@ -152,6 +154,14 @@ jobs:
             {"action":"shell","resource":"gh issue create *","effect":"allow"},
             {"action":"shell","resource":"gh issue comment *","effect":"allow"},
             {"action":"shell","resource":"gh label list *","effect":"allow"},
+            {"action":"shell","resource":"*--body-file /*","effect":"deny"},
+            {"action":"shell","resource":"*--body-file ~*","effect":"deny"},
+            {"action":"shell","resource":"*--body-file .*","effect":"deny"},
+            {"action":"shell","resource":"*--body-file $*","effect":"deny"},
+            {"action":"shell","resource":"*--body-file=*","effect":"deny"},
+            {"action":"shell","resource":"* -F *","effect":"deny"},
+            {"action":"shell","resource":"*/proc/*","effect":"deny"},
+            {"action":"shell","resource":"*environ*","effect":"deny"},
             {"action":"read","resource":"*.env","effect":"deny"},
             {"action":"read","resource":"*.env.*","effect":"deny"},
             {"action":"skill","resource":"*","effect":"deny"},

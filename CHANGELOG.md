@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/DmitriiCr/ai-for-developers-project-387/compare/v1.1.0...v1.2.0) (2026-12-20)
+
+
+### Features
+
+* тема разговора при бронировании ([#12](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/12)) ([#22](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/22)) ([18ea5da](https://github.com/DmitriiCr/ai-for-developers-project-387/commit/18ea5da7011069d3d71df7d43c8de65278f0b311))
+
+
+### Bug Fixes
+
+* **ci:** имя прогона в счётчике бюджета в кавычках ([#28](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/28)) ([8f6befe](https://github.com/DmitriiCr/ai-for-developers-project-387/commit/8f6befee589571905a445cdb215d1576d9c328cd)), closes [#20](https://github.com/DmitriiCr/ai-for-developers-project-387/issues/20)
+
 ## [1.1.0](https://github.com/DmitriiCr/ai-for-developers-project-386/compare/v1.0.0...v1.1.0) (2026-12-11)
 
 

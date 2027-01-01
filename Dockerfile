@@ -3,7 +3,7 @@
 # Базовые образы закреплены по digest, digest обновляет Dependabot.
 
 # node 26.14.0, как node = "26" в mise.toml.
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS frontend
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend
 # Держать в согласии с pnpm в mise.toml.
 ARG PNPM_VERSION=12.23.0
 RUN npm install --global pnpm@${PNPM_VERSION}
@@ -17,10 +17,10 @@ COPY frontend/ frontend/
 RUN pnpm --filter @call-booking/frontend run build
 
 # uv 0.12.9, как в mise.toml.
-FROM ghcr.io/astral-sh/uv:0.12.9@sha256:8b940d3a9d65bed080436972241af2e21c84b5e8c9193f7014ed71479ee795ff AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # python 3.14.10.
-FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
